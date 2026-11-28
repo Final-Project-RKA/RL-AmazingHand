@@ -6,7 +6,7 @@ import mujoco
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "RL-Assets-2026" / "amazing_hand_palm_down.xml"
+MODEL_PATH = ROOT / "models" / "amazing_hand_palm_down.xml"
 
 
 def main() -> None:
