@@ -2,7 +2,7 @@
 
 The fingers move to a standing pose while the hand is in the air, then the hand is
 released just above the table. The test repeats for several total hand masses,
-because the palm's real mass is not in the model.
+because the palm's mass in the model (0.312 kg) is an estimate.
 
 By default the hand is kept level and can only move up and down, which tests motor
 strength alone. With --free it can also tip and slide, which tests balance too.
@@ -26,12 +26,8 @@ HOLD_TIME = 5.0  # seconds to stand after release
 TABLE_TOP = 0.015  # from the table in world_palm_down.xml, metres
 AIR_HEIGHT = 0.3  # root height while posing, metres
 
-# Palm collision box half-sizes; used to place the added mass.
-PALM_HALF_SIZE = np.array([0.017, 0.047, 0.054])
-
-
 def load_model(total_mass: float, free: bool) -> mujoco.MjModel:
-    """Load the scene, adding mass at the palm so the hand weighs total_mass."""
+    """Load the scene, scaling the palm's mass so the hand weighs total_mass."""
     spec = mujoco.MjSpec.from_file(str(MODEL_PATH))
     model = spec.compile()
     root = model.body("r_wrist_interface").id
@@ -40,17 +36,15 @@ def load_model(total_mass: float, free: bool) -> mujoco.MjModel:
     if palm_mass <= 0:
         raise SystemExit(f"mass must be above {other:.3f} kg (the fingers alone)")
 
-    # Assumption: the extra mass is a solid box matching the palm's collision box.
-    x, y, z = PALM_HALF_SIZE
+    # Keep the model's centre of mass and scale its inertia with the mass.
     body = spec.body("r_wrist_interface")
+    body.inertia = body.inertia * palm_mass / body.mass
     body.mass = palm_mass
-    body.ipos = spec.geom("palm_col").pos
-    body.inertia = palm_mass / 3 * np.array([y*y + z*z, x*x + z*z, x*x + y*y])
 
     if not free:
-        spec.delete(spec.joint("hand_free"))
+        spec.delete(spec.joint("root"))
         # The root body is rotated, so its local -X axis is world up.
-        joint = body.add_joint(name="hand_free", type=mujoco.mjtJoint.mjJNT_SLIDE,
+        joint = body.add_joint(name="root", type=mujoco.mjtJoint.mjJNT_SLIDE,
                                axis=[-1, 0, 0])
         joint.limited = False
         joint.armature = 0
@@ -60,14 +54,19 @@ def load_model(total_mass: float, free: bool) -> mujoco.MjModel:
 
 
 def lowest_point(model: mujoco.MjModel, data: mujoco.MjData) -> float:
-    """Height of the lowest point on the hand's collision shapes."""
+    """Height of the lowest point on the hand's colliding shapes."""
+    hand = model.body("r_wrist_interface").id
     heights = []
     for i in range(model.ngeom):
-        if not model.geom(i).name.endswith("_col"):
+        if model.body_rootid[model.geom_bodyid[i]] != hand:
+            continue
+        if not (model.geom_contype[i] or model.geom_conaffinity[i]):
             continue
         rot = data.geom_xmat[i].reshape(3, 3)
         size = model.geom_size[i]
-        if model.geom_type[i] == mujoco.mjtGeom.mjGEOM_CAPSULE:
+        if model.geom_type[i] == mujoco.mjtGeom.mjGEOM_SPHERE:
+            reach = size[0]
+        elif model.geom_type[i] == mujoco.mjtGeom.mjGEOM_CAPSULE:
             reach = size[0] + size[1] * abs(rot[2, 2])
         else:  # box
             reach = np.abs(rot[2]) @ size
@@ -78,7 +77,7 @@ def lowest_point(model: mujoco.MjModel, data: mujoco.MjData) -> float:
 def prepare(model: mujoco.MjModel, flex: float) -> mujoco.MjData:
     """Pose the fingers in the air, then place the hand just above the table."""
     data = mujoco.MjData(model)
-    hand = data.joint("hand_free")
+    hand = data.joint("root")
     height = 2 if len(hand.qpos) == 7 else 0  # free joint or vertical slide
     hand.qpos[height] += AIR_HEIGHT
     air_pose = hand.qpos.copy()
@@ -125,7 +124,7 @@ def measure(model: mujoco.MjModel, data: mujoco.MjData) -> dict:
         "saturated": int((mean_load > 0.99).sum()),
         "error": np.degrees(np.mean(error, axis=0).max()),
         "touching": np.mean(touching) > 0.5,
-        "speed": np.linalg.norm(data.joint("hand_free").qvel[:3]),  # or the slide speed
+        "speed": np.linalg.norm(data.joint("root").qvel[:3]),  # or the slide speed
         "warnings": sum(w.number for w in data.warning),
     }
 

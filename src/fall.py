@@ -15,7 +15,7 @@ EXTRA_HEIGHT = 0.2  # metres added above the model's starting height
 def main() -> None:
     model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
     data = mujoco.MjData(model)
-    data.joint("hand_free").qpos[2] += EXTRA_HEIGHT
+    data.joint("root").qpos[2] += EXTRA_HEIGHT
     mujoco.mj_forward(model, data)
 
     with mujoco.viewer.launch_passive(model, data) as viewer:
