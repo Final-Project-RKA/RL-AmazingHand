@@ -9,3 +9,4 @@ HAND_PATH = ASSETS / "amazing_hand.xml"  # the hand alone
 HAND_BODY = "r_wrist_interface"
 HAND_JOINT = "root"  # the hand's free joint
 HOME_KEY = "home"
+MJX_WORLD_PATH = ASSETS / "world_mjx.xml"  # world.xml with the MJX fix; use for training
