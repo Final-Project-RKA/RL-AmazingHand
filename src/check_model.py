@@ -1,12 +1,9 @@
 """List the model's actuators and check that it stays stable without commands."""
 
-import pathlib
-
 import mujoco
 import numpy as np
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "models" / "world_palm_down.xml"
+from scene import WORLD_PATH as MODEL_PATH
 DURATION = 2.0  # seconds of simulated time
 
 

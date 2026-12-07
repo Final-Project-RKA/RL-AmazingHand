@@ -1,31 +1,31 @@
-"""Load and sanity-check the palm-down Amazing Hand model."""
-
-import pathlib
+"""Check the hand model loads and that the "home" keyframe stands on its own."""
 
 import mujoco
 import numpy as np
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "models" / "amazing_hand_palm_down.xml"
+from scene import HOME_KEY, WORLD_PATH
+
+STAND_TIME = 5.0  # seconds to stand
+MIN_PALM_HEIGHT = 0.05  # palm must stay this high above the floor, metres
 
 
 def main() -> None:
-    model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
+    model = mujoco.MjModel.from_xml_path(str(WORLD_PATH))
     data = mujoco.MjData(model)
-    mujoco.mj_forward(model, data)
+    print("model:", WORLD_PATH.name)
+    print("joints:", model.njnt, "actuators:", model.nu, "bodies:", model.nbody,
+          "sensors:", model.nsensor)
 
-    print("model:", MODEL_PATH.name)
-    print("joints:", model.njnt, "actuators:", model.nu, "bodies:", model.nbody)
-
-    palm = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "palm_col")
-    normal = data.geom_xmat[palm].reshape(3, 3)[:, 0]
-    print("palm normal:", np.round(normal, 3), "(expected [0 0 -1])")
-    assert np.allclose(normal, [0, 0, -1], atol=1e-3), "palm is not facing down"
-
-    for _ in range(1000):
+    mujoco.mj_resetDataKeyframe(model, data, model.key(HOME_KEY).id)
+    while data.time < STAND_TIME:
         mujoco.mj_step(model, data)
     assert np.all(np.isfinite(data.qpos)), "simulation diverged"
-    print("1000 steps: OK")
+    assert not any(w.number for w in data.warning), "simulation warnings"
+
+    height = data.sensor("palm_pos").data[2]
+    print(f"palm height after {STAND_TIME} s: {height * 1000:.1f} mm")
+    assert height > MIN_PALM_HEIGHT, "hand did not stay standing"
+    print("OK")
 
 
 if __name__ == "__main__":

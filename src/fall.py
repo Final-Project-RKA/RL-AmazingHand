@@ -1,21 +1,20 @@
-"""Drop the palm-down hand in the MuJoCo viewer, with no finger commands."""
+"""Drop the hand onto the floor in the MuJoCo viewer, with no finger commands."""
 
-import pathlib
 import time
 
 import mujoco
 import mujoco.viewer
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "models" / "world_palm_down.xml"
+from scene import HAND_JOINT, WORLD_PATH
+
 START_DELAY = 1.0  # seconds to wait before the fall
 EXTRA_HEIGHT = 0.2  # metres added above the model's starting height
 
 
 def main() -> None:
-    model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
+    model = mujoco.MjModel.from_xml_path(str(WORLD_PATH))
     data = mujoco.MjData(model)
-    data.joint("root").qpos[2] += EXTRA_HEIGHT
+    data.joint(HAND_JOINT).qpos[2] += EXTRA_HEIGHT
     mujoco.mj_forward(model, data)
 
     with mujoco.viewer.launch_passive(model, data) as viewer:
