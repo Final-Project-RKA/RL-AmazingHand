@@ -1,0 +1,184 @@
+# Hand walking: setup and first results
+
+Working notes on what is built so far, why it is built that way, and what the first results show.
+Numbers are from runs on an RTX 4060 Laptop (8 GB). Last updated 2026-12-08.
+
+## 1. The problem
+
+The AmazingHand (4 fingers, 2 MG90S servos each, about 0.40 kg) stands on its fingertips and
+should walk forward. We train in simulation (MuJoCo, on the GPU through MJX) and compare:
+
+| Method | Role | Learns? |
+|---|---|---|
+| Hand-tuned gait (CPG) | Floor to beat | No: fixed rhythm, settings picked by grid search |
+| Tabular Q-learning | Classic baseline (lecturer's request) | Yes: a table of values for gait adjustments |
+| ARS | Main method | Yes: random search on a linear policy |
+| PPO | Stretch | Yes: policy gradient |
+
+Every method is scored by the same code (`src/evaluate.py`) on the same fixed metrics (section 4),
+never on its own training reward.
+
+## 2. The simulation
+
+The hand model comes straight from `RL-Assets-2026` (Hilal's repo); `src/scene.py` points at it.
+The `home` keyframe stands the hand on its four fingertips, tilted about 21° from level, with the
+palm about 10.4 cm above the floor.
+
+### Making it run on the GPU (MJX)
+
+MJX runs many copies of the simulation in parallel on the GPU, in 32-bit floats. With the original
+model, the simulation broke (NaN) after 85 steps.
+
+- **Cause:** the 24 passive joints of the finger linkages have tiny inertias (about 1e-9) and no
+  armature. In 32-bit floats the solver can't handle that; in 64-bit floats it stays stable, but
+  64-bit is slow on consumer GPUs.
+- **Fix:** `armature="0.0001"` on the 24 passive joints, in a copy of the model
+  (`amazing_hand_mjx.xml`, `world_mjx.xml`). The original files are unchanged. 1e-5 also works.
+- **Side effect:** in the level-hold test (hand pinned, sliding vertically), the busiest servo's
+  load went from 28% to 73–79% of its torque limit. With the hand free, it barely changed. Worth
+  checking once the real servos are measured.
+
+Other findings:
+
+- The Newton solver with 4 iterations is as accurate as 50 here and about 20% faster. The CG
+  solver gives NaN.
+- Throughput is about 3,000–6,000 policy steps per second (50 Hz control, 10 physics steps each),
+  flat above 256 parallel copies. A 20 s episode is 1,000 policy steps.
+
+## 3. The environment (`src/hand_env.py`)
+
+**Action:** 8 numbers in [-1, 1], one per servo, as an offset from the `home` pose (1 = 0.5 rad).
+Servo targets stay within ±1.57 rad, the joint limits, so a joint-limit penalty is not needed.
+
+**Observation (34 numbers):** only what the real hand can sense.
+
+| Part | Size | Note |
+|---|---|---|
+| Gravity direction in the IMU's frame | 3 | What an IMU orientation filter gives. The world-frame "up" axis would leak the hand's heading, which a real IMU can't know |
+| Gyro | 3 | |
+| Accelerometer / 9.81 | 3 | |
+| Servo angles minus `home` | 8 | Only valid if the real servos report their angle (stock MG90S don't; to check) |
+| Servo speeds × 0.1 | 8 | Same caveat |
+| Last action | 8 | |
+| Speed command / 0.05 m/s | 1 | Fixed at 0.05 m/s for now |
+
+**Reward (per step):**
+
+| Term | Weight | What |
+|---|---|---|
+| Speed tracking | +2.0 × exp(−((v − cmd) / 0.05)²) | v = palm speed along +x |
+| Alive | +0.5 | while not fallen |
+| Upright | +0.5 × up_z | |
+| Action rate | −0.05 × Σ(Δaction)² | discourages jerky moves |
+| Torque | −0.05 × Σ(load)² | load = servo force / force limit |
+| Palm contact | −1.0 | palm touching the floor |
+
+**Episode end:** the palm drops below 4 cm, the hand tips past 60°, the sim diverges, or 20 s pass.
+
+**Sanity check (`src/test_env.py`, 256 copies):** with zero action, no copy falls, the palm never
+touches the floor and servo load is 4%. With small random actions, 73 of 256 copies fall within 2 s.
+
+## 4. How methods are compared
+
+The reward will keep changing during development, so it can't be the yardstick. Each step, the env
+also records fixed metrics, and `src/evaluate.py` turns them into per-episode scores:
+
+| Score | Meaning |
+|---|---|
+| distance | metres walked along +x before the episode ended |
+| speed | distance / time alive |
+| fell | share of episodes that ended in a fall |
+| palm contact | share of steps with the palm on the floor |
+| load | mean servo load, as a share of the torque limit |
+
+## 5. What the fingers can do
+
+Before designing a gait, we measured how each servo moves its fingertip, with the hand pinned in
+the air at `home` (`world_mjx.xml`, floor collisions off, 1 s to settle per setting).
+
+- Index, middle and ring point toward +x; the thumb points toward −x. The hand is closer to a
+  tripod plus one opposing leg than to a four-legged animal.
+- Each finger has two motions, made by combining its two servos:
+  - **Curl** (servos turn opposite ways): the tip moves along x.
+  - **Side** (servos turn the same way): the tip moves along y.
+
+Fingertip movement (mm) from `home`, for a combined offset of ±0.5 rad:
+
+| Finger | Curl −0.5: x, z | Curl +0.5: x, z | Side ±0.5: y |
+|---|---|---|---|
+| Index | +38, +8 | −27, +7 | ±9 |
+| Middle | +40, +18 | −33, +5 | ±14 |
+| Ring | +34, +8 | −24, +8 | ±10–13 |
+| Thumb | −35, +28 | +49, −4 | ±17–19 |
+
+**Main finding:** a fingertip can move 3–5 cm along x but barely lifts (under 1 cm for the three
+fingers), because at `home` the tip sits near the bottom of its arc. So a gait can't simply lift
+a foot and swing it forward the way a legged animal does. It has to rely on finger order (which
+fingers carry the weight), an uneven stroke (slow push, quick return) and the hand rocking.
+
+## 6. The hand-tuned gait (`src/cpg.py`)
+
+Each finger follows the same stroke along x, offset in time from the others:
+
+- **Stroke:** a sawtooth. During "stance" the tip moves back (pushing the hand forward); then it
+  returns. `duty` sets the share of the cycle spent pushing.
+- **Pattern:** the phase offset of each finger, for example one finger at a time (`wave`), in
+  pairs (`pairs`), or all together.
+- **Side motion:** optional, with a phase lag, so the tip path becomes an ellipse.
+- **Bias:** shifts every finger's stroke forward or back.
+
+A grid search tries every combination, and a gait only counts if it never falls and keeps the palm
+off the floor (under 5% of steps).
+
+### First search (5 s screening)
+
+2,160 gaits screened on 5 s episodes (about 3 minutes), then the top 10 re-run on 32 full 20 s
+episodes each.
+
+| Gait | Distance in 20 s | Fell | Palm on floor | Load |
+|---|---|---|---|---|
+| Stand still | 0.000 m | 0% | 0% | 0.04 |
+| `wave_back`, 1 Hz, stroke 0.2, duty 0.5, side 0.2 (lag −¼), bias −0.2 | **0.212 ± 0.002 m** | **0%** | **0%** | 0.18 |
+| `pairs`, 1 Hz, stroke 0.2, duty 0.75, side 0.2 (lag −¼) | 0.252 ± 0.018 m | 3% | 0% | 0.20 |
+
+**What it shows:**
+
+- A fixed rhythm does walk: about 1 cm/s, a fifth of the 0.05 m/s target, very repeatably.
+- The best gaits are slow (1 Hz), with small strokes (0.2 rad, the smallest tried) and some side
+  motion. Larger strokes and faster rhythms knocked the hand over or dragged the palm.
+- **The 5 s screening was misleading:** 6 of the top 10 gaits from screening fell in full
+  episodes, some every time. Gaits that topple slowly look good for 5 s.
+
+### Second search (full 20 s screening)
+
+Narrowed grid (2,880 gaits): frequency 0.75–2 Hz, stroke 0.1–0.25 rad, bias −0.2 to 0, every gait
+screened on a full 20 s episode.
+
+_Results pending._
+
+## 7. The Q-learning baseline (planned)
+
+Tabular Q-learning keeps a value for every (state, action) pair, so it needs a short list of
+actions. Eight continuous servo angles don't fit: even 5 levels per servo is 5⁸ ≈ 390,000
+actions. So Q-learning steers the hand-tuned gait instead:
+
+- **Actions:** every ~0.5 s, one of a few gait adjustments: faster or slower, longer or shorter
+  stroke, shift weight left or right, or keep going.
+- **State:** binned tilt (gravity in the IMU frame) and turn rate (gyro), plus the gait's current
+  settings.
+- **Question it answers:** can a classic learner choosing among gait tweaks beat the hand-tuned
+  gait?
+
+SAC was considered and dropped: it is deep RL (neural networks for the policy and Q-function), so
+it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
+is the fallback if PPO won't train.
+
+## 8. Open questions
+
+- Do the real servos report their angle? If not, servo angles and speeds can't be observations.
+- The real hand's weight (the model assumes 0.40 kg).
+- Target speed and walking direction (now 0.05 m/s along world +x).
+- How much room the standing pose leaves. In an early test, swinging all fingers ±0.15 rad from
+  `home` put the palm on the floor; the gait search found gaits with 0.2 rad strokes that don't,
+  so it depends on how the fingers move. Larger strokes did knock the hand down. A different
+  standing pose may give every method, learned or not, more room.
