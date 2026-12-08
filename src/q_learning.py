@@ -148,11 +148,13 @@ def make_rollout(env: HandEnv, base: dict):
 
 
 def calibrate_bins(rollout, key: jax.Array) -> jax.Array:
-    """Cut points at the 33rd and 67th percentiles of each IMU feature while the plain CPG
-    gait walks, so each bin is visited about equally often."""
-    dummy_bins = jnp.zeros((3, 2))
-    _, _, feats, alive = rollout(jnp.zeros((N_STATES, N_ACTIONS)), dummy_bins,
-                                 jax.random.split(key, CALIB_EPISODES))
+    """Cut points at the 33rd and 67th percentiles of each IMU feature while the gait is
+    being tweaked at random, like early training, so each bin is visited about equally often.
+    (The plain gait alone is so steady that its percentiles sit within 0.01 of each other.)"""
+    k_q, k_ep = jax.random.split(key)
+    random_q = jax.random.normal(k_q, (N_STATES, N_ACTIONS))
+    start_bins = jnp.array([[0.24, 0.31], [-0.13, -0.06], [0.6, 1.1]])  # around the plain gait
+    _, _, feats, alive = rollout(random_q, start_bins, jax.random.split(k_ep, CALIB_EPISODES))
     feats = np.asarray(feats).reshape(-1, 3)[np.asarray(alive).reshape(-1) > 0]
     return jnp.asarray(np.percentile(feats, [100 / 3, 200 / 3], axis=0).T)
 
