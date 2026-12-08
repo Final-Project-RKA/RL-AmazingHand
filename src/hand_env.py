@@ -30,14 +30,18 @@ EPISODE_STEPS = 1000  # 20 s
 ACTION_SCALE = 0.5  # rad of servo travel for an action of 1
 FORWARD = jnp.array([1.0, 0.0])  # walking direction on the floor, world xy
 TARGET_SPEED = 0.05  # m/s, the default speed command
-TRACK_SIGMA = 0.05  # m/s; speed error that cuts the tracking reward to 1/e
+PROGRESS_CAP = 2.0  # per-step forward speed counts up to this many times the command
 
 # Falling: the palm gets this close to the floor, or the hand tips this far.
 MIN_PALM_HEIGHT = 0.04  # m (standing is about 0.10)
 MIN_UPRIGHT = 0.5  # imu_up z; standing is about 0.92
 
 # Reward weights.
-W_TRACK = 2.0
+# Progress pays for distance walked (the per-step speed sums to distance), so the palm's
+# surge and stall within each step averages out. An earlier term that scored the palm's
+# instantaneous speed against the command (Gaussian, sigma 0.05 m/s) rated the best CPG gait
+# only 1.7% above standing still, and Q-learning learned to shuffle backward (2026-12-08).
+W_PROGRESS = 2.0
 W_ALIVE = 0.5
 W_UPRIGHT = 0.5
 W_ACTION_RATE = 0.05
@@ -108,7 +112,6 @@ class HandEnv:
         self.s_gyro = sensor("imu_gyro")
         self.s_acc = sensor("imu_acc")
         self.s_palm_pos = sensor("palm_pos")
-        self.s_palm_vel = sensor("palm_vel")
         self.s_jpos = sensors("jpos_")
         self.s_jvel = sensors("jvel_")
         self.s_frc = sensors("frc_")
@@ -141,7 +144,6 @@ class HandEnv:
         s = data.sensordata
         up_z = s[self.s_up][2]
         palm_z = s[self.s_palm_pos][2]
-        speed = jnp.dot(s[self.s_palm_vel][:2], FORWARD)
         load = s[self.s_frc] / self.force_limit
         moved = jnp.dot(s[self.s_palm_pos][:2] - state.data.sensordata[self.s_palm_pos][:2], FORWARD)
         palm_contact = jnp.any(data._impl.contact.dist[self.palm_contacts] < 0)
@@ -151,7 +153,9 @@ class HandEnv:
         step = state.step + 1
         done = fell | diverged | (step >= EPISODE_STEPS)
 
-        reward = (W_TRACK * jnp.exp(-((speed - state.command) / TRACK_SIGMA) ** 2)
+        cap = PROGRESS_CAP * state.command
+        progress = jnp.clip(moved / CONTROL_DT, -cap, cap) / state.command
+        reward = (W_PROGRESS * progress
                   + W_ALIVE * ~fell
                   + W_UPRIGHT * up_z
                   - W_ACTION_RATE * jnp.sum((action - state.last_action) ** 2)

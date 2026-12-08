@@ -67,12 +67,27 @@ Servo targets stay within ±1.57 rad, the joint limits, so a joint-limit penalty
 
 | Term | Weight | What |
 |---|---|---|
-| Speed tracking | +2.0 × exp(−((v − cmd) / 0.05)²) | v = palm speed along +x |
+| Forward progress | +2.0 × clip(v, ±2·cmd) / cmd | v = palm movement along +x this step / 0.02 s; sums to distance walked |
 | Alive | +0.5 | while not fallen |
 | Upright | +0.5 × up_z | |
 | Action rate | −0.05 × Σ(Δaction)² | discourages jerky moves |
 | Torque | −0.05 × Σ(load)² | load = servo force / force limit |
 | Palm contact | −1.0 | palm touching the floor |
+
+**Reward change (2026-12-08).** The first version scored the palm's instantaneous speed against
+the command, +2.0 × exp(−((v − cmd) / 0.05)²). The palm surges and stalls within each step, so it
+was rarely near 0.05 m/s even in a good gait, and standing still scored almost the same:
+
+| Gait (one 20 s episode) | Distance | Old reward / step | New reward / step |
+|---|---|---|---|
+| Stand still | 0.000 m | 1.694 | 0.956 |
+| Best CPG gait | 0.56–0.58 m | 1.722 | 1.913 |
+| Best gait, stroke 0.10 | −0.17 m | 1.651 | 0.617 |
+
+Under the old reward, tabular Q-learning learned to shorten the stroke and shuffle backward
+(−0.105 m in 20 s, against 0.584 m for the plain gait on the same episodes). The progress term
+replaces it for walking forward; speed tracking on an averaged speed can return for the
+command-following stretch goal.
 
 **Episode end:** the palm drops below 4 cm, the hand tips past 60°, the sim diverges, or 20 s pass.
 
