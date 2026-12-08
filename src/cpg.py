@@ -72,8 +72,13 @@ def stroke_shape(u: jax.Array, duty: jax.Array) -> jax.Array:
 def policy(p: dict, obs: jax.Array, step: jax.Array) -> jax.Array:
     """Open-loop: ignores obs. Returns the 8 actions (two motors per finger)."""
     del obs
-    t = step * CONTROL_DT
-    u = jnp.mod(p["freq"] * t + p["phase"], 1.0)  # per finger
+    return policy_at(p, p["freq"] * step * CONTROL_DT)
+
+
+def policy_at(p: dict, cycles: jax.Array) -> jax.Array:
+    """The gait at a given point of its cycle (cycles elapsed). A caller that changes freq
+    mid-episode must advance cycles by freq * CONTROL_DT each step, or the fingers jump."""
+    u = jnp.mod(cycles + p["phase"], 1.0)  # per finger
     curl = TIP_FORWARD * (p["stroke"] * stroke_shape(u, p["duty"]) + p["bias"])
     side = p["side"] * jnp.sin(2 * jnp.pi * (u + p["side_lag"]))
     motors = jnp.stack([curl + side, -curl + side], axis=1).reshape(-1)  # m1, m2 per finger
