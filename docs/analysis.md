@@ -152,9 +152,24 @@ episodes each.
 ### Second search (full 20 s screening)
 
 Narrowed grid (2,880 gaits): frequency 0.75–2 Hz, stroke 0.1–0.25 rad, bias −0.2 to 0, every gait
-screened on a full 20 s episode.
+screened on a full 20 s episode, then the top 10 re-run on 32 episodes each.
 
-_Results pending._
+| Gait | Distance in 20 s | Fell | Palm on floor | Load |
+|---|---|---|---|---|
+| `pairs`, 2.0 Hz, stroke 0.15, duty 0.5, side 0.2 (lag +¼), bias −0.1 | **0.585 m** | **0%** | **0%** | 0.35 |
+| `pairs`, 1.5 Hz, stroke 0.15, duty 0.75, side 0.2 (lag 0), bias −0.1 | 0.368 m | 0% | 0% | 0.27 |
+| `wave_back`, 2.0 Hz, stroke 0.1, duty 0.5, side 0.2 (lag −¼), bias −0.2 | 0.341 m | 0% | 0% | 0.29 |
+
+**What it shows:**
+
+- **Nearly 2.8× faster than the first search:** `0.585 m` in 20 s (`0.029 m/s`), nearly 60% of the
+  `0.05 m/s` target, with zero falls and zero palm contact.
+- **Smaller strokes + higher frequencies worked best:** all 6 zero-fall gaits in the top 10 used
+  1.5–2.0 Hz and 0.10–0.15 rad stroke.
+- **20 s screening was much more reliable:** 6 of the top 10 stayed at 0% falls over 32 perturbed
+  episodes (up from 4 of 10 in the 5 s search); the other 4 still fell on some perturbed runs
+  because screening ran only 1 episode per gait.
+- **Trade-off:** mean servo load rose from `0.18` to `0.35`.
 
 ## 7. The Q-learning baseline (planned)
 

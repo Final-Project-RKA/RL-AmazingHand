@@ -1,0 +1,221 @@
+{
+  "best": {
+    "gait": {
+      "pattern": "pairs",
+      "freq": 2.0,
+      "stroke": 0.15,
+      "duty": 0.5,
+      "side": [
+        0.2,
+        0.25
+      ],
+      "bias": -0.1
+    },
+    "distance": 0.5854589343070984,
+    "speed": 0.02927294746041298,
+    "fell": 0.0,
+    "palm_contact": 0.0,
+    "load": 0.3481142520904541,
+    "seconds": 20.0
+  },
+  "stand_still": {
+    "distance": 0.00026742706540971994,
+    "speed": 1.3371353816182818e-05,
+    "fell": 0.0,
+    "palm_contact": 0.0,
+    "load": 0.04032285138964653,
+    "seconds": 20.0
+  },
+  "top": [
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 2.0,
+        "stroke": 0.15,
+        "duty": 0.5,
+        "side": [
+          0.2,
+          0.25
+        ],
+        "bias": -0.1
+      },
+      "distance": 0.5854589343070984,
+      "speed": 0.02927294746041298,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.3481142520904541,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 1.5,
+        "stroke": 0.2,
+        "duty": 0.5,
+        "side": [
+          0.2,
+          0.0
+        ],
+        "bias": -0.1
+      },
+      "distance": 0.16338986158370972,
+      "speed": 0.00967768207192421,
+      "fell": 0.75,
+      "palm_contact": 0.042537592351436615,
+      "load": 0.2736557722091675,
+      "seconds": 9.811874389648438
+    },
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 1.5,
+        "stroke": 0.15,
+        "duty": 0.75,
+        "side": [
+          0.2,
+          0.0
+        ],
+        "bias": -0.1
+      },
+      "distance": 0.3681676387786865,
+      "speed": 0.018408382311463356,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.2691364288330078,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "wave_back",
+        "freq": 2.0,
+        "stroke": 0.1,
+        "duty": 0.5,
+        "side": [
+          0.2,
+          -0.25
+        ],
+        "bias": -0.2
+      },
+      "distance": 0.34129148721694946,
+      "speed": 0.017064573243260384,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.2936680316925049,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "wave_back",
+        "freq": 1.5,
+        "stroke": 0.1,
+        "duty": 0.75,
+        "side": [
+          0.0,
+          0.0
+        ],
+        "bias": -0.1
+      },
+      "distance": 0.33187729120254517,
+      "speed": 0.01659386232495308,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.12866297364234924,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 1.5,
+        "stroke": 0.15,
+        "duty": 0.25,
+        "side": [
+          0.2,
+          0.25
+        ],
+        "bias": -0.2
+      },
+      "distance": 0.3279411792755127,
+      "speed": 0.016397058963775635,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.25550413131713867,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "wave_back",
+        "freq": 1.0,
+        "stroke": 0.15,
+        "duty": 0.75,
+        "side": [
+          0.0,
+          0.0
+        ],
+        "bias": -0.1
+      },
+      "distance": 0.20204734802246094,
+      "speed": -0.006409973371773958,
+      "fell": 0.28125,
+      "palm_contact": 0.031703539192676544,
+      "load": 0.1374656856060028,
+      "seconds": 14.713125228881836
+    },
+    {
+      "gait": {
+        "pattern": "wave_back",
+        "freq": 1.5,
+        "stroke": 0.1,
+        "duty": 0.75,
+        "side": [
+          0.0,
+          0.0
+        ],
+        "bias": 0.0
+      },
+      "distance": 0.2913653552532196,
+      "speed": 0.014568268321454525,
+      "fell": 0.0,
+      "palm_contact": 0.0,
+      "load": 0.1364901065826416,
+      "seconds": 20.0
+    },
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 1.5,
+        "stroke": 0.1,
+        "duty": 0.75,
+        "side": [
+          0.2,
+          -0.25
+        ],
+        "bias": 0.0
+      },
+      "distance": 0.19859547913074493,
+      "speed": 0.0023071651812642813,
+      "fell": 0.1875,
+      "palm_contact": 0.0098257539793849,
+      "load": 0.2506147027015686,
+      "seconds": 16.561250686645508
+    },
+    {
+      "gait": {
+        "pattern": "pairs",
+        "freq": 1.0,
+        "stroke": 0.2,
+        "duty": 0.75,
+        "side": [
+          0.2,
+          -0.25
+        ],
+        "bias": 0.0
+      },
+      "distance": 0.24428460001945496,
+      "speed": 0.012227663770318031,
+      "fell": 0.03125,
+      "palm_contact": 0.012785565108060837,
+      "load": 0.2038121521472931,
+      "seconds": 19.97249984741211
+    }
+  ]
+}
