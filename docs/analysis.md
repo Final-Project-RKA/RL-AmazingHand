@@ -187,18 +187,51 @@ screened on a full 20 s episode, then the top 10 re-run on 32 episodes each.
   because screening ran only 1 episode per gait.
 - **Trade-off:** mean servo load rose from `0.18` to `0.35`.
 
-## 7. The Q-learning baseline (planned)
+## 7. The Q-learning baseline (`src/q_learning.py`)
 
 Tabular Q-learning keeps a value for every (state, action) pair, so it needs a short list of
 actions. Eight continuous servo angles don't fit: even 5 levels per servo is 5⁸ ≈ 390,000
 actions. So Q-learning steers the hand-tuned gait instead:
 
-- **Actions:** every ~0.5 s, one of a few gait adjustments: faster or slower, longer or shorter
-  stroke, shift weight left or right, or keep going.
-- **State:** binned tilt (gravity in the IMU frame) and turn rate (gyro), plus the gait's current
-  settings.
-- **Question it answers:** can a classic learner choosing among gait tweaks beat the hand-tuned
-  gait?
+- **Actions:** every 0.5 s, one of 7: keep, faster or slower (1.5 / 2.0 / 2.5 Hz), longer or
+  shorter stroke (0.10 / 0.15 / 0.20 rad), more or less forward lean (bias −0.2 / −0.1 / 0).
+  The gait's phase runs continuously, so changing frequency doesn't make the fingers jump.
+- **State:** 3 bins each for gravity x and y in the IMU frame (tilt), gyro norm (rotation
+  speed), and the three gait settings: 729 states. IMU bin edges are the 33rd/67th percentiles
+  seen while the gait is tweaked at random.
+- **Learning:** Q-learning, α 0.1, γ 0.9 per decision (about 5 s ahead), ε 0.5 → 0.05.
+  256 copies share one table; a fall ends the return, a timeout doesn't. 1,000 decisions per
+  copy (6.4M control steps, 31 min).
+- **Scoring:** the greedy policy and an "always keep" policy (the plain gait) on the same 32
+  episodes.
+
+### Results
+
+| Policy (same 32 episodes) | Distance (20 s) | Fell | Load |
+|---|---|---|---|
+| Plain gait, 2.0 Hz ("always keep") | 0.575 ± 0.020 m | 0% | 0.35 |
+| Q-learning, old speed-tracking reward | −0.105 ± 0.006 m | 0% | 0.29 |
+| **Q-learning, progress reward** | **0.719 ± 0.109 m** | **0%** | 0.45 |
+
+With the progress reward (section 3), Q-learning keeps the gait 77% of the time, speeds up
+17% and slows down 6%; it never changes stroke or lean. Training reward was still rising at
+the end.
+
+**But the grid was too coarse.** Q-learning's main move is up to 2.5 Hz, beyond the CPG
+search's 2.0 Hz limit, so fixed gaits at higher frequency were checked on the same episodes:
+
+| Fixed gait (no feedback) | Distance (20 s) | Fell | Load |
+|---|---|---|---|
+| 2.0 Hz, stroke 0.15, bias −0.1 | 0.585 ± 0.015 m | 0% | 0.35 |
+| **2.25 Hz**, stroke 0.15, bias −0.1 | **0.830 ± 0.010 m** | **0%** | 0.39 |
+| 2.5 Hz, stroke 0.15, bias −0.1 | 0.624 ± 0.147 m | 9% | 0.46 |
+| 2.5 Hz, other strokes/biases (8 gaits) | −0.13 to 0.19 m | 0–100% | 0.39–0.56 |
+
+- Feedback does help within Q-learning's own choices: switching between 2.0 and 2.5 Hz walks
+  farther than either fixed setting, with no falls (fixed 2.5 Hz falls 9% of the time).
+- A fixed 2.25 Hz gait, which Q-learning can't pick, beats it. So the hand-tuned baseline
+  must be searched again on a finer frequency grid, and Q-learning re-centred on the new best,
+  before comparing.
 
 SAC was considered and dropped: it is deep RL (neural networks for the policy and Q-function), so
 it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
