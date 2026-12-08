@@ -5,7 +5,8 @@ Numbers are from runs on an RTX 4060 Laptop (8 GB). Last updated 2026-12-08.
 
 ## 1. The problem
 
-The AmazingHand (4 fingers, 2 MG90S servos each, about 0.40 kg) stands on its fingertips and
+The AmazingHand (4 fingers, 2 MG90S servos each, modified by Hilal to report
+their angle; about 0.40 kg, matching the model) stands on its fingertips and
 should walk forward. We train in simulation (MuJoCo, on the GPU through MJX) and compare:
 
 | Method | Role | Learns? |
@@ -57,8 +58,8 @@ Servo targets stay within ±1.57 rad, the joint limits, so a joint-limit penalty
 | Gravity direction in the IMU's frame | 3 | What an IMU orientation filter gives. The world-frame "up" axis would leak the hand's heading, which a real IMU can't know |
 | Gyro | 3 | |
 | Accelerometer / 9.81 | 3 | |
-| Servo angles minus `home` | 8 | Only valid if the real servos report their angle (stock MG90S don't; to check) |
-| Servo speeds × 0.1 | 8 | Same caveat |
+| Servo angles minus `home` | 8 | Hilal modified the MG90S servos to report their angle in radians |
+| Servo speeds × 0.1 | 8 | On the real hand, from the change in reported angle between readings |
 | Last action | 8 | |
 | Speed command / 0.05 m/s | 1 | Fixed at 0.05 m/s for now |
 
@@ -190,8 +191,6 @@ is the fallback if PPO won't train.
 
 ## 8. Open questions
 
-- Do the real servos report their angle? If not, servo angles and speeds can't be observations.
-- The real hand's weight (the model assumes 0.40 kg).
 - Target speed and walking direction (now 0.05 m/s along world +x).
 - How much room the standing pose leaves. In an early test, swinging all fingers ±0.15 rad from
   `home` put the palm on the floor; the gait search found gaits with 0.2 rad strokes that don't,
