@@ -2,8 +2,9 @@
 scoring; the policy is an MLP (4 x 128, swish) with a separate value network (5 x 256), and
 actions come from a tanh-squashed Gaussian.
 
-Hyperparameters start from Brax's quadruped (Barkour) PPO setup, scaled down to the ~512 envs
-MJX can run here (it peaks near 3,400 control steps/s). BraxHandEnv reports only falls as done;
+Hyperparameters start from Brax's quadruped (Barkour) PPO setup with 2,048 envs. MJX
+throughput is flat from ~256 envs up (about 3,400 control steps/s while training), so more envs
+don't train faster, but they give bigger, less noisy batches. BraxHandEnv reports only falls as done;
 Brax's EpisodeWrapper marks timeouts as truncation, which PPO's advantage estimate masks out. Scored at the end with the deterministic
 policy (the Gaussian's mean) on the same 32 episodes and metrics as the other methods.
 
@@ -44,17 +45,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="smoke test, nothing saved")
     ap.add_argument("--steps", type=float, default=20e6, help="training control steps")
-    ap.add_argument("--envs", type=int, default=512)
+    ap.add_argument("--envs", type=int, default=2048,
+                    help="memory allows 4,096+ (1 GB); throughput is flat from ~256 up")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--entropy", type=float, default=1e-3)
     ap.add_argument("--noise", type=float, default=0.3,
                     help="initial action noise std (before tanh); a first run with 1.0, the "
                          "whole servo range, never learned to walk")
-    ap.add_argument("--discount", type=float, default=0.97)
+    ap.add_argument("--discount", type=float, default=0.99)
     ap.add_argument("--evals", type=int, default=10)
     ap.add_argument("--name", default="ppo", help="results file name")
     args = ap.parse_args()
-    unroll, batch, minibatches = 20, 256, 16  # 4,096 x 20 = 81,920 steps per update round
+    unroll, batch, minibatches = 20, 512, 32  # 16,384 x 20 = 327,680 steps per update round
     if args.quick:
         args.steps, args.envs, args.evals = 2 * 64 * 20 * 4, 64, 2
         unroll, batch, minibatches = 20, 32, 4
