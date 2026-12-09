@@ -292,7 +292,39 @@ SAC was considered and dropped: it is deep RL (neural networks for the policy an
 it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
 is the fallback if PPO won't train.
 
-## 8. Open questions
+## 8. ARS (`src/ars.py`)
+
+Brax's ARS with a linear policy: the 34 observations (normalized with running statistics)
+times an 8 × 34 matrix give the 8 servo targets every 0.02 s. No gait, no CPG. Each update
+tries 128 random perturbations of the matrix, plus and minus (256 envs, which MJX needs to
+fill the GPU), on 10 s episodes, and steps toward the 64 best. Step size 0.02, noise 0.03,
+6M control steps (34 min). Scored on the same 32 episodes of 20 s as the other methods.
+
+A linear policy has no sense of time, so a second run added sin/cos of a 2.25 Hz clock to
+the observation (36 inputs).
+
+| Policy (same 32 episodes) | Distance (20 s) | Speed | Fell | Load |
+|---|---|---|---|---|
+| CPG gait, 2.25 Hz | 0.830 m | 0.041 m/s | 0% | 0.39 |
+| Q-learning on the CPG | 0.835 m | 0.042 m/s | 0% | 0.40 |
+| **ARS, no clock** | **2.087 ± 0.069 m** | **0.104 m/s** | **0%** | 0.87 |
+| ARS, 2.25 Hz clock | 1.443 ± 0.108 m | 0.072 m/s | 0% | 0.90 |
+
+- **ARS walks 2.5× as far as the hand-tuned gait,** with no falls and no palm contact, in
+  34 minutes of training. Training reward rose steadily and was still creeping up at 6M steps.
+- **It found its own rhythm, much faster than the CPG:** its servo commands oscillate at about
+  6.3 Hz (the CPG's at 2.25 Hz), and change 3× as much per step (mean |Δa| 0.24 vs 0.08).
+  The video (`results/ars_noclock.mp4`) shows the hand upright on its fingertips, moving with
+  quick, short steps.
+- **The clock didn't help.** With it, ARS still settled on about 6.3 Hz and walked less far.
+  Feedback through the joint angles and speeds is enough to make the rhythm.
+- **It walks at twice the 0.05 m/s target** because the progress reward counts speed up to
+  2× the command. That cap is a reward choice and can be lowered to 1×.
+- **Real-hand concern:** mean servo load is 87% of the force limit (CPG 39%), and a 6 Hz
+  shuffle may be beyond what MG90S servos can follow. Worth limiting before any transfer:
+  a lower speed cap, a larger action-rate penalty, or a servo speed limit in the sim.
+
+## 9. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).
 - How much room the standing pose leaves. In an early test, swinging all fingers ±0.15 rad from
