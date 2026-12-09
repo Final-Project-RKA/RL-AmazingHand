@@ -46,7 +46,10 @@ def main() -> None:
     ap.add_argument("--steps", type=float, default=20e6, help="training control steps")
     ap.add_argument("--envs", type=int, default=512)
     ap.add_argument("--lr", type=float, default=3e-4)
-    ap.add_argument("--entropy", type=float, default=1e-2)
+    ap.add_argument("--entropy", type=float, default=1e-3)
+    ap.add_argument("--noise", type=float, default=0.3,
+                    help="initial action noise std (before tanh); a first run with 1.0, the "
+                         "whole servo range, never learned to walk")
     ap.add_argument("--discount", type=float, default=0.97)
     ap.add_argument("--evals", type=int, default=10)
     ap.add_argument("--name", default="ppo", help="results file name")
@@ -72,9 +75,10 @@ def main() -> None:
               f"length {row['length']:.0f}", flush=True)
 
     print(f"PPO: {args.steps / 1e6:.1f}M steps, {args.envs} envs, lr {args.lr}, "
-          f"entropy {args.entropy}, discount {args.discount}")
+          f"entropy {args.entropy}, discount {args.discount}, initial noise {args.noise}")
     network_factory = functools.partial(ppo_networks.make_ppo_networks,
-                                        policy_hidden_layer_sizes=(128,) * 4)
+                                        policy_hidden_layer_sizes=(128,) * 4,
+                                        init_noise_std=args.noise)
     make_policy, params, _ = ppo.train(
         environment=env, num_timesteps=int(args.steps), num_envs=args.envs,
         episode_length=EPISODE_STEPS, unroll_length=unroll, batch_size=batch,
