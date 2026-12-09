@@ -45,10 +45,11 @@ PATTERNS = {
 
 # Search grid. Angles are in rad of servo travel; the total is clipped to ACTION_SCALE.
 # Narrowed from a first, coarser search (2026-12-08): strokes above 0.2 and 3 Hz fell, and a
-# +0.2 bias never ranked.
+# +0.2 bias never ranked. Frequencies refined to 0.25 Hz steps (2026-12-09) after a fixed
+# 2.25 Hz gait walked 0.830 m against 0.585 m for the 2.0 Hz best of the 0.75-2.0 Hz grid.
 GRID = {
     "pattern": list(PATTERNS),
-    "freq": [0.75, 1.0, 1.5, 2.0],  # Hz
+    "freq": [1.5, 1.75, 2.0, 2.25, 2.5, 2.75],  # Hz; below 1.5 never made the top 10
     "stroke": [0.1, 0.15, 0.2, 0.25],  # curl amplitude
     "duty": [0.25, 0.5, 0.75],  # fraction of the cycle spent in stance
     "side": [(0.0, 0.0), (0.2, 0.0), (0.2, 0.25), (0.2, -0.25)],  # amplitude, phase lag (cycles)

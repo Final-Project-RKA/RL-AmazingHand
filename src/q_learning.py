@@ -34,11 +34,13 @@ GAMMA = 0.9  # per 0.5 s decision: looks about 5 s ahead
 EPS_START = 0.50
 EPS_END = 0.05
 
-# Discrete gait levels centered on the best 20 s CPG gait (2.0 Hz, 0.15 rad, -0.10 bias).
-FREQS = jnp.array([1.5, 2.0, 2.5])
-STROKES = jnp.array([0.10, 0.15, 0.20])
-BIASES = jnp.array([-0.20, -0.10, 0.00])
-INIT_GAIT_IDX = jnp.array([1, 1, 1], dtype=jnp.int32)  # (freq_idx, stroke_idx, bias_idx)
+# Gait levels the agent moves between. Frequency covers a wide range in 0.25 Hz steps so the
+# agent isn't boxed in around the base gait (a first version had only 1.5/2.0/2.5 Hz and lost
+# to a fixed 2.25 Hz gait). Stroke and bias are one step either side of the base gait.
+FREQS = jnp.array([1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0])
+STROKE_STEP = 0.05
+BIAS_STEP = 0.1
+N_LEVELS = jnp.array([len(FREQS), 3, 3])  # (freq, stroke, bias)
 
 # 7 discrete actions: [d_freq, d_stroke, d_bias] in grid steps.
 ACTION_DELTAS = jnp.array([
@@ -52,7 +54,9 @@ ACTION_DELTAS = jnp.array([
 ], dtype=jnp.int32)
 ACTION_NAMES = ["keep", "faster", "slower", "longer", "shorter", "bias+", "bias-"]
 N_ACTIONS = ACTION_DELTAS.shape[0]
-N_STATES = 3 ** 6  # 3 bins each: gravity x, gravity y, gyro norm, freq, stroke, bias
+# 3 bins each for gravity x, gravity y and gyro norm, then the gait levels.
+RADICES = (3, 3, 3, len(FREQS), 3, 3)
+N_STATES = int(np.prod(RADICES))  # 1,701
 
 
 def load_base_gait() -> dict:
@@ -66,9 +70,19 @@ def base_params(g: dict) -> dict:
             "side_lag": jnp.asarray(float(g["side"][1]))}
 
 
-def gait_params(base: dict, gait_idx: jax.Array) -> dict:
-    return {**base, "freq": FREQS[gait_idx[0]], "stroke": STROKES[gait_idx[1]],
-            "bias": BIASES[gait_idx[2]]}
+def make_levels(g: dict) -> dict:
+    """Stroke and bias levels around the base gait, and the base gait's level indices."""
+    freq_idx = int(np.argmin(np.abs(np.asarray(FREQS) - g["freq"])))
+    assert abs(float(FREQS[freq_idx]) - g["freq"]) < 1e-6, f"base freq {g['freq']} not a level"
+    offsets = jnp.array([-1.0, 0.0, 1.0])
+    return {"strokes": g["stroke"] + STROKE_STEP * offsets,
+            "biases": g["bias"] + BIAS_STEP * offsets,
+            "init": jnp.array([freq_idx, 1, 1], dtype=jnp.int32)}
+
+
+def gait_params(base: dict, levels: dict, gait_idx: jax.Array) -> dict:
+    return {**base, "freq": FREQS[gait_idx[0]], "stroke": levels["strokes"][gait_idx[1]],
+            "bias": levels["biases"][gait_idx[2]]}
 
 
 def imu_features(obs: jax.Array) -> jax.Array:
@@ -77,27 +91,27 @@ def imu_features(obs: jax.Array) -> jax.Array:
 
 
 def discretize(obs: jax.Array, gait_idx: jax.Array, bins: jax.Array) -> jax.Array:
-    """Map IMU features (3 bins each, cut points bins[i]) + gait indices to a state in [0, 729)."""
+    """Map IMU features (3 bins each, cut points bins[i]) + gait indices to a state index."""
     feats = imu_features(obs)
     dims = [jnp.digitize(feats[i], bins[i]) for i in range(3)] + [gait_idx[i] for i in range(3)]
     idx = jnp.zeros((), dtype=jnp.int32)
-    for d in dims:
-        idx = idx * 3 + d
+    for d, radix in zip(dims, RADICES):
+        idx = idx * radix + d
     return idx
 
 
 def apply_action(gait_idx: jax.Array, action: jax.Array) -> jax.Array:
-    return jnp.clip(gait_idx + ACTION_DELTAS[action], 0, 2)
+    return jnp.clip(gait_idx + ACTION_DELTAS[action], 0, N_LEVELS - 1)
 
 
-def make_segment(env: HandEnv, base: dict):
+def make_segment(env: HandEnv, base: dict, levels: dict):
     """Run one decision (DECISION_STEPS control steps) of the CPG at fixed gait settings.
 
     `cycles` is the gait's running phase. It advances by freq * dt each step, so changing
     freq changes the speed of the cycle without making the fingers jump."""
 
     def segment(st, cycles, gait_idx, alive, sums):
-        p = gait_params(base, gait_idx)
+        p = gait_params(base, levels, gait_idx)
 
         def body(c, _):
             st, cycles, alive, sums, rew, fell = c
@@ -122,11 +136,11 @@ def zero_sums() -> dict:
     return {k: jnp.zeros(()) for k in (*METRICS, "steps")}
 
 
-def make_rollout(env: HandEnv, base: dict):
+def make_rollout(env: HandEnv, base: dict, levels: dict):
     """Greedy Q-policy on full episodes. Returns metric sums, action counts and the IMU
     features seen at each decision. A zero Q-table always picks action 0 (keep), which is
     the plain CPG gait."""
-    segment = make_segment(env, base)
+    segment = make_segment(env, base, levels)
 
     def one(q_table, bins, key):
         def decide(c, _):
@@ -138,7 +152,7 @@ def make_rollout(env: HandEnv, base: dict):
             st, cycles, alive, sums, _, _ = segment(st, cycles, gait_idx, alive, sums)
             return (st, cycles, gait_idx, alive, sums, counts), (feats, alive)
 
-        init = (env.reset(key), jnp.zeros(()), INIT_GAIT_IDX, jnp.ones(()), zero_sums(),
+        init = (env.reset(key), jnp.zeros(()), levels["init"], jnp.ones(()), zero_sums(),
                 jnp.zeros(N_ACTIONS))
         (_, _, _, _, sums, counts), (feats, alive) = jax.lax.scan(decide, init, None,
                                                                    length=N_DECISIONS)
@@ -159,8 +173,9 @@ def calibrate_bins(rollout, key: jax.Array) -> jax.Array:
     return jnp.asarray(np.percentile(feats, [100 / 3, 200 / 3], axis=0).T)
 
 
-def train(env: HandEnv, base: dict, bins: jax.Array, key: jax.Array, n_decisions: int):
-    segment = jax.vmap(make_segment(env, base))
+def train(env: HandEnv, base: dict, levels: dict, bins: jax.Array, key: jax.Array,
+          n_decisions: int):
+    segment = jax.vmap(make_segment(env, base, levels))
     v_reset = jax.vmap(env.reset)
     v_discretize = jax.vmap(discretize, in_axes=(0, 0, None))
     v_apply = jax.vmap(apply_action)
@@ -195,14 +210,14 @@ def train(env: HandEnv, base: dict, bins: jax.Array, key: jax.Array, n_decisions
         st = jax.tree.map(lambda r, c: jnp.where(done.reshape((-1,) + (1,) * (r.ndim - 1)), r, c),
                           fresh, st)
         cycles = jnp.where(done, 0.0, cycles)
-        gait_idx = jnp.where(done[:, None], INIT_GAIT_IDX, gait_idx)
+        gait_idx = jnp.where(done[:, None], levels["init"], gait_idx)
         return (q_table, st, cycles, gait_idx, key), (rewards.mean(), fells.mean())
 
     @jax.jit
     def run_train(key):
         key, k_init = jax.random.split(key)
         init = (jnp.zeros((N_STATES, N_ACTIONS)), v_reset(jax.random.split(k_init, N_ENVS)),
-                jnp.zeros(N_ENVS), jnp.tile(INIT_GAIT_IDX, (N_ENVS, 1)), key)
+                jnp.zeros(N_ENVS), jnp.tile(levels["init"], (N_ENVS, 1)), key)
         (q_table, *_), curve = jax.lax.scan(train_step, init, jnp.arange(n_decisions))
         return q_table, curve
 
@@ -223,8 +238,12 @@ def main() -> None:
     env = HandEnv()
     gait = load_base_gait()
     base = base_params(gait)
-    rollout = make_rollout(env, base)
+    levels = make_levels(gait)
+    rollout = make_rollout(env, base, levels)
     print(f"base gait: {gait}")
+    print(f"levels: freq {np.asarray(FREQS).tolist()} Hz, "
+          f"stroke {np.round(np.asarray(levels['strokes']), 3).tolist()}, "
+          f"bias {np.round(np.asarray(levels['biases']), 3).tolist()}")
 
     start = time.time()
     bins = calibrate_bins(rollout, jax.random.PRNGKey(1))
@@ -234,7 +253,8 @@ def main() -> None:
     print(f"training: {N_ENVS} envs x {n_decisions} decisions "
           f"({N_STATES} states x {N_ACTIONS} actions)")
     start = time.time()
-    q_table, (curve_rew, curve_fell) = train(env, base, bins, jax.random.PRNGKey(0), n_decisions)
+    q_table, (curve_rew, curve_fell) = train(env, base, levels, bins, jax.random.PRNGKey(0),
+                                             n_decisions)
     q_table.block_until_ready()
     train_s = time.time() - start
     steps = N_ENVS * n_decisions * DECISION_STEPS
@@ -260,6 +280,9 @@ def main() -> None:
     std = lambda s: {k: float(v.std()) for k, v in s.items()}
     out.write_text(json.dumps({
         "base_gait": gait,
+        "levels": {"freq": np.asarray(FREQS).tolist(),
+                   "stroke": np.asarray(levels["strokes"]).tolist(),
+                   "bias": np.asarray(levels["biases"]).tolist()},
         "settings": {"decision_steps": DECISION_STEPS, "n_envs": N_ENVS,
                      "train_decisions": n_decisions, "alpha": ALPHA, "gamma": GAMMA,
                      "eps": [EPS_START, EPS_END]},
