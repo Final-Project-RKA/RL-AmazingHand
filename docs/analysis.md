@@ -352,6 +352,39 @@ and costs a lot of action-rate penalty, so the small progress signal is buried, 
 policy learned under it doesn't walk. ARS explores in parameter space with small
 perturbations and never faces this. Next try: initial noise std 0.3 and entropy 0.001.
 
+### Second run: lower exploration noise (20M steps, 111 min): also failed
+
+Initial action noise std 0.3 and entropy 0.001, otherwise the same.
+
+| Steps | Eval reward (20 s) | Distance | Fell |
+|---|---|---|---|
+| 0 (standing) | 956 | 0.000 m | 0% |
+| 2.3M | 742 | 0.097 m | 3% |
+| 9.2M | 622 | 0.049 m | 12% |
+| 20.6M | 615 | 0.038 m | 3% |
+
+Scored on the 32 episodes: **0.044 ± 0.069 m**, 6% falls, servo load 0.92. Steadier than the
+first run but flat from 2M steps on, and still below standing still on reward.
+
+What both PPO policies do (deterministic, one episode):
+
+| Policy | Reward / step | Rhythm | Mean \|action\| | Mean \|Δaction\| per step |
+|---|---|---|---|---|
+| ARS (for comparison) | — | 6.3 Hz | 0.27 | 0.24 |
+| PPO, noise 1.0 | 0.17 | 3.75 Hz | 0.40 | 0.19 |
+| PPO, noise 0.3 | 0.80 | 4.7 Hz | 0.37 | 0.21 |
+
+Both learned to oscillate the fingers, but around a shifted posture (constant offsets up to
+0.47 of the action range on some servos), and the oscillation doesn't push the hand forward.
+Lower noise helped stability, not progress. Not yet known whether the cause is the small
+batch (512 envs, where Brax's examples use 2,048–8,192), the short horizon (γ 0.97 is about
+0.7 s), or the reward balance.
+
+**The 512 envs were not a hardware limit.** Measured afterwards (zero actions, 20 steps):
+512 envs 6,638 steps/s and 0.20 GB, 2,048 envs 6,399 steps/s and 0.62 GB, 4,096 envs 5,809
+steps/s and 1.06 GB of the GPU's 7.67 GB. Throughput is flat, so more envs don't train
+faster, but they give PPO the bigger batches Brax's examples use, at no cost.
+
 ## 10. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).
