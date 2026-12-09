@@ -385,6 +385,32 @@ batch (512 envs, where Brax's examples use 2,048–8,192), the short horizon (γ
 steps/s and 1.06 GB of the GPU's 7.67 GB. Throughput is flat, so more envs don't train
 faster, but they give PPO the bigger batches Brax's examples use, at no cost.
 
+### Third run: 2,048 envs, bigger batches, γ 0.99 (20M steps, 111 min): also failed
+
+512 × 32 samples per update round (4× run 2), discount 0.99, noise 0.3, entropy 0.001.
+
+| Steps | Eval reward (20 s) | Distance | Fell |
+|---|---|---|---|
+| 0 (standing) | 956 | 0.000 m | 0% |
+| **2.3M** | **1,524** | **0.427 m** | 0% |
+| 4.6M | 624 | 0.030 m | 0% |
+| 11.5M | 632 | 0.049 m | 6% |
+| 20.6M | 652 | 0.078 m | 0% |
+
+Scored on the 32 episodes: **0.067 ± 0.058 m**, no falls, servo load 0.93.
+
+- For the first time PPO beat standing still: at 2.3M steps it walked 0.43 m (still about half
+  the CPG). Then it collapsed and never recovered.
+- **All three runs end in the same place:** eval reward about 600–650 and servo load about
+  0.9. That matches a policy that holds the servos near stall: standing still scores 0.956 per
+  step, and a load of 0.93 on all 8 servos costs 0.05 × 8 × 0.93² ≈ 0.35 per step in the
+  torque penalty, leaving about 0.6. So PPO keeps converging to a braced, high-load posture
+  with a small wobble, which is worse than standing still on the deterministic policy.
+- A guess, not tested: under exploration noise a braced posture may be steadier, so it scores
+  better for the noisy policy PPO optimizes than for the noise-free policy we score. The
+  collapse after 2.3M also suggests the updates are too large (learning rate 3e-4, no
+  KL-adaptive schedule).
+
 ## 10. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).
