@@ -187,6 +187,22 @@ screened on a full 20 s episode, then the top 10 re-run on 32 episodes each.
   because screening ran only 1 episode per gait.
 - **Trade-off:** mean servo load rose from `0.18` to `0.35`.
 
+### Third search (0.25 Hz frequency steps)
+
+A fixed 2.25 Hz gait beat the second search's best (section 7), so the frequency grid was
+refined to 1.5–2.75 Hz in 0.25 Hz steps, other settings unchanged (4,320 gaits, 22 min).
+
+| Gait | Distance in 20 s | Fell | Palm on floor | Load |
+|---|---|---|---|---|
+| `pairs`, **2.25 Hz**, stroke 0.15, duty 0.5, side 0.2 (lag +¼), bias −0.1 | **0.828 m** | **0%** | **0%** | 0.39 |
+| `wave_back`, 2.75 Hz, stroke 0.15, duty 0.5, side 0.2 (lag 0), bias −0.1 | 0.751 m | 0% | 0% | 0.43 |
+| `pairs`, 2.0 Hz (second search's best) | 0.581 m | 0% | 0% | 0.35 |
+| `pairs`, 2.5 Hz | 0.626 m | 9% | 0.1% | 0.46 |
+
+- **New baseline: 0.828 m in 20 s (0.041 m/s),** 83% of the 0.05 m/s target, no falls.
+- Same gait as before except the rhythm: 2.25 Hz sits on a narrow peak between 2.0 Hz
+  (slower) and 2.5 Hz (starts falling).
+
 ## 7. The Q-learning baseline (`src/q_learning.py`)
 
 Tabular Q-learning keeps a value for every (state, action) pair, so it needs a short list of
@@ -232,6 +248,25 @@ search's 2.0 Hz limit, so fixed gaits at higher frequency were checked on the sa
 - A fixed 2.25 Hz gait, which Q-learning can't pick, beats it. So the hand-tuned baseline
   must be searched again on a finer frequency grid, and Q-learning re-centred on the new best,
   before comparing.
+
+### Rerun on the new baseline (7 frequency levels)
+
+Base gait now the 2.25 Hz one. Frequency levels 1.5–3.0 Hz in 0.25 Hz steps; stroke and bias
+one step (0.05 rad, 0.1 rad) either side of the base gait. 1,701 states, otherwise the same
+settings (31 min).
+
+| Policy (same 32 episodes) | Distance (20 s) | Fell | Load |
+|---|---|---|---|
+| Plain gait, 2.25 Hz ("always keep") | **0.828 ± 0.012 m** | 0% | 0.39 |
+| Q-learning, 7 frequency levels | 0.772 ± 0.024 m | 0% | 0.37 |
+
+- **On a well-tuned gait, Q-learning is 7% worse than not adjusting at all.** It changes the
+  rhythm often (faster 23%, slower 24%, keep 42%) and the changes cost more than they gain.
+- **It is probably under-trained.** Training reward rose steadily from 26 to 51 per decision
+  with no plateau, and 1,152 of 1,701 states were visited; the bigger table needs more data
+  than 1,000 decisions per copy gave.
+- Earlier, on the 2.0 Hz base, Q-learning's gain (0.575 → 0.719 m) came from moving toward a
+  better rhythm the hand-tuned search had missed, not from reacting to the IMU.
 
 SAC was considered and dropped: it is deep RL (neural networks for the policy and Q-function), so
 it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
