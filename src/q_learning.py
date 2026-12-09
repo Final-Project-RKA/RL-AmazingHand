@@ -8,6 +8,7 @@ compared with an "always keep" policy (the plain CPG gait) on the same episodes.
 
     python q_learning.py           # full run
     python q_learning.py --quick   # short smoke test
+    python q_learning.py --decisions 3000   # longer training
 """
 
 import argparse
@@ -232,8 +233,10 @@ def score(rollout, q_table, bins, key):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="short smoke test, nothing saved")
+    ap.add_argument("--decisions", type=int, default=TRAIN_DECISIONS,
+                    help="training decisions per env (each is 0.5 s)")
     args = ap.parse_args()
-    n_decisions = 20 if args.quick else TRAIN_DECISIONS
+    n_decisions = 20 if args.quick else args.decisions
 
     env = HandEnv()
     gait = load_base_gait()
