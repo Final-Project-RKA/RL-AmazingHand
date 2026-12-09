@@ -268,6 +268,26 @@ settings (31 min).
 - Earlier, on the 2.0 Hz base, Q-learning's gain (0.575 → 0.719 m) came from moving toward a
   better rhythm the hand-tuned search had missed, not from reacting to the IMU.
 
+### Longer training (3,000 decisions per copy, 92 min)
+
+| Policy (same 32 episodes) | Distance (20 s) | Fell | Load |
+|---|---|---|---|
+| Plain gait, 2.25 Hz ("always keep") | 0.830 ± 0.010 m | 0% | 0.39 |
+| Q-learning, 1,000 decisions | 0.772 ± 0.024 m | 0% | 0.37 |
+| **Q-learning, 3,000 decisions** | **0.835 ± 0.050 m** | **0%** | 0.40 |
+
+- **Three times the training turns a 7% loss into a tie.** 0.835 m against 0.830 m is within
+  the noise; episodes vary 5× more than with the plain gait.
+- It still changes rhythm about half the time (faster 24%, slower 22%) and never touches
+  stroke or lean.
+- The training curve's steady rise is mostly the exploration schedule: ε falls linearly from
+  0.5 to 0.05, so fewer random actions means more reward. Both runs show the same shape, so
+  the curve alone doesn't show whether learning has finished.
+
+**Conclusion for the baseline:** tabular Q-learning steering a well-tuned gait matches it but
+doesn't beat it. Gains came from fixing a poorly tuned rhythm, not from IMU feedback. The
+next step is learning the servo motion itself (ARS, PPO).
+
 SAC was considered and dropped: it is deep RL (neural networks for the policy and Q-function), so
 it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
 is the fallback if PPO won't train.
