@@ -324,7 +324,35 @@ the observation (36 inputs).
   shuffle may be beyond what MG90S servos can follow. Worth limiting before any transfer:
   a lower speed cap, a larger action-rate penalty, or a servo speed limit in the sim.
 
-## 9. Open questions
+## 9. PPO (`src/ppo.py`)
+
+Brax's PPO: policy MLP 4 × 128 (swish), value MLP 5 × 256, tanh-squashed Gaussian actions.
+512 envs, unroll 20, batch 256 × 16 minibatches, 4 updates per batch, lr 3e-4, entropy 0.01,
+γ 0.97, observation normalization, gradient clip 1.0. Settings follow Brax's quadruped
+(Barkour) example, with far fewer envs (MJX on this GPU peaks near 3,400 steps/s).
+
+### First run (20M steps, 110 min): failed
+
+| Steps | Eval reward (20 s) | Distance | Fell |
+|---|---|---|---|
+| 0 (standing) | 956 | 0.000 m | 0% |
+| 2.3M | 606 | 0.047 m | 22% |
+| 6.9M | 158 | −0.222 m | 9% |
+| 11.5M | 534 | 0.005 m | 0% |
+| 18.4M | 733 | 0.158 m | 0% |
+| 20.6M | 253 | −0.307 m | 0% |
+
+Scored on the 32 episodes: **−0.327 ± 0.229 m**, no falls, servo load 0.89. The eval reward
+never got back above standing still and swung up and down; the final deterministic policy
+shuffles backward.
+
+Likely cause: exploration noise. The policy starts with action noise std 1.0, the whole ±0.5
+rad servo range, and the entropy bonus keeps it high. Random jitter that large shakes the hand
+and costs a lot of action-rate penalty, so the small progress signal is buried, and the mean
+policy learned under it doesn't walk. ARS explores in parameter space with small
+perturbations and never faces this. Next try: initial noise std 0.3 and entropy 0.001.
+
+## 10. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).
 - How much room the standing pose leaves. In an early test, swinging all fingers ±0.15 rad from
