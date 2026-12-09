@@ -39,5 +39,7 @@ class BraxHandEnv(Env):
     def step(self, state: State, action) -> State:
         s = self.env.step(state.pipeline_state, action)
         terminated = s.done & (s.step < EPISODE_STEPS)  # a fall, not a timeout
+        # Update metrics in place: Brax's EvalWrapper adds its own keys (reward) to the dict.
         return state.replace(pipeline_state=s, obs=s.obs, reward=s.reward,
-                             done=terminated.astype(jnp.float32), metrics=dict(s.metrics))
+                             done=terminated.astype(jnp.float32),
+                             metrics={**state.metrics, **s.metrics})

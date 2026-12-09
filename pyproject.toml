@@ -3,6 +3,7 @@ name = "fp"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "brax>=0.14.2",
     "jax[cuda12]>=0.12.1",
     "mujoco>=4.0.1",
     "mujoco-mjx>=4.0.1",

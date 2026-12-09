@@ -73,10 +73,16 @@ METRICS = ("distance", "palm_contact", "load", "fell")
 
 
 class HandEnv:
-    def __init__(self, command_range: tuple[float, float] = (TARGET_SPEED, TARGET_SPEED)) -> None:
+    def __init__(self, command_range: tuple[float, float] = (TARGET_SPEED, TARGET_SPEED),
+                 clock_hz: float | None = None) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
-        fixed speed, so baselines without a command input are compared fairly."""
+        fixed speed, so baselines without a command input are compared fairly.
+
+        clock_hz: if set, the observation ends with sin and cos of a clock at this frequency
+        (time since reset). A memoryless policy such as ARS's linear one can then produce a
+        rhythm directly; the real hand can count time too."""
         self.command_range = command_range
+        self.clock_hz = clock_hz
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -117,7 +123,7 @@ class HandEnv:
         self.s_frc = sensors("frc_")
 
         self.action_size = model.nu
-        self.obs_size = 3 + 3 + 3 + 8 + 8 + 8 + 1
+        self.obs_size = 3 + 3 + 3 + 8 + 8 + 8 + 1 + (2 if clock_hz else 0)
 
     def reset(self, key: jax.Array) -> State:
         key, k_vel, k_ctrl, k_cmd = jax.random.split(key, 4)
@@ -130,7 +136,8 @@ class HandEnv:
         command = jax.random.uniform(k_cmd, (), minval=self.command_range[0],
                                      maxval=self.command_range[1])
         action = jnp.zeros(self.action_size)
-        return State(data=data, obs=self._obs(data, action, command), reward=jnp.zeros(()),
+        return State(data=data, obs=self._obs(data, action, command, jnp.zeros((), jnp.int32)),
+                     reward=jnp.zeros(()),
                      done=jnp.zeros((), bool), step=jnp.zeros((), jnp.int32),
                      last_action=action, command=command,
                      metrics={k: jnp.zeros(()) for k in METRICS}, key=key)
@@ -169,17 +176,22 @@ class HandEnv:
                    "fell": (fell | diverged).astype(jnp.float32)}
         metrics = {k: jnp.nan_to_num(v) for k, v in metrics.items()}
 
-        obs = jnp.nan_to_num(self._obs(data, action, state.command))
+        obs = jnp.nan_to_num(self._obs(data, action, state.command, step))
         return State(data=data, obs=obs, reward=reward, done=done, step=step,
                      last_action=action, command=state.command, metrics=metrics,
                      key=state.key)
 
-    def _obs(self, data: mjx.Data, action: jax.Array, command: jax.Array) -> jax.Array:
+    def _obs(self, data: mjx.Data, action: jax.Array, command: jax.Array,
+             step: jax.Array) -> jax.Array:
         """What the real hand can sense (IMU, servo angles and speeds), the last action and
         the speed command. Gravity is in the IMU frame, as an IMU's orientation filter
         gives it; the world-frame up axis would leak the heading."""
         s = data.sensordata
         gravity = -data.site_xmat[self.imu_site][2]  # world -z in IMU axes
+        clock = []
+        if self.clock_hz:
+            angle = 2 * jnp.pi * self.clock_hz * step * CONTROL_DT
+            clock = [jnp.stack([jnp.sin(angle), jnp.cos(angle)])]
         return jnp.concatenate([
             gravity,
             s[self.s_gyro],
@@ -188,4 +200,5 @@ class HandEnv:
             s[self.s_jvel] * 0.1,
             action,
             command[None] / TARGET_SPEED,
+            *clock,
         ])
