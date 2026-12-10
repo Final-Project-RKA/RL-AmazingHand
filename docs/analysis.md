@@ -469,3 +469,10 @@ settings in 34 minutes on the same env, reward and observations.
   `home` put the palm on the floor; the gait search found gaits with 0.2 rad strokes that don't,
   so it depends on how the fingers move. Larger strokes did knock the hand down. A different
   standing pose may give every method, learned or not, more room.
+- **Making ARS's gait real-hand friendly.** The gentle reward (section 8) smoothed the commands
+  but kept the 6.3 Hz, 85%-load gait, so the next try should put the limits in the sim:
+  - a servo speed limit (cap how far each target may move per 0.02 s step, roughly the
+    MG90S's no-load speed);
+  - a lower force limit closer to the real MG90S, so high-load postures can't hold up the hand;
+  - a penalty for walking faster than the command, instead of only clipping the reward.
+  Retrain ARS with these and compare distance, load and rhythm against `ars_gentle`.
