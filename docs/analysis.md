@@ -359,8 +359,8 @@ the observation (36 inputs).
 
 ### Across training seeds (6M steps each, about 35 min per seed)
 
-The first ARS result came from one training run (seed 0). Three more seeds with the same
-settings (`--seed 1..3`; a fifth run was cut off), scored on the same 32 episodes:
+The first ARS result came from one training run (seed 0). Four more seeds with the same
+settings (`--seed 1..4`), scored on the same 32 episodes:
 
 | Seed | Distance (20 s) | Speed | Fell | Load | Training eval (10 s) |
 |---|---|---|---|---|---|
@@ -368,9 +368,10 @@ settings (`--seed 1..3`; a fifth run was cut off), scored on the same 32 episode
 | 1 | 1.463 m | 0.073 m/s | 0% | 0.89 | 1.063 m |
 | 2 | 1.936 m | 0.097 m/s | 0% | 0.89 | 1.114 m |
 | 3 | 1.984 m | 0.099 m/s | 0% | 0.90 | 1.185 m |
-| **Mean ± std** | **1.87 ± 0.24 m** | **0.093 m/s** | **0%** | **0.89** | |
+| 4 | 1.783 m | 0.089 m/s | 0% | 0.90 | 1.099 m |
+| **Mean ± std** | **1.85 ± 0.22 m** | **0.093 m/s** | **0%** | **0.89** | |
 
-- **ARS walks 2.3× as far as the hand-tuned gait on average** (1.87 m vs 0.83 m), and every
+- **ARS walks 2.2× as far as the hand-tuned gait on average** (1.85 m vs 0.83 m), and every
   seed beats it by at least 1.7×. No seed fell.
 - **Seed 0 was the luckiest run;** report the mean, not 2.09 m.
 - **All seeds learn equally fast in training** (curves overlap, about 0.11 m/s in the 10 s

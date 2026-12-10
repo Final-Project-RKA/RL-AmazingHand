@@ -1,0 +1,120 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 6000000.0,
+  "clock": null,
+  "directions": 128,
+  "top": 64,
+  "episode": 500,
+  "step_size": 0.02,
+  "noise": 0.03,
+  "reward_shift": 0.0,
+  "evals": 10,
+  "progress_cap": 2.0,
+  "w_action_rate": 0.05,
+  "w_torque": 0.05,
+  "seed": 4,
+  "name": "ars_seed4"
+ },
+ "train_seconds": 2063.3,
+ "scores": {
+  "mean": {
+   "distance": 1.783078908920288,
+   "speed": 0.0891539454460144,
+   "fell": 0.0,
+   "palm_contact": 0.0,
+   "load": 0.8980902433395386,
+   "seconds": 20.0
+  },
+  "std": {
+   "distance": 0.0818149596452713,
+   "speed": 0.0040907482616603374,
+   "fell": 0.0,
+   "palm_contact": 0.0,
+   "load": 0.002132473047822714,
+   "seconds": 0.0
+  }
+ },
+ "curve": [
+  {
+   "step": 608540,
+   "seconds": 316.0,
+   "reward": 617.8739013671875,
+   "distance": 0.09950171411037445,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 1276410,
+   "seconds": 540.3,
+   "reward": 1248.335205078125,
+   "distance": 0.4443247616291046,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 1826774,
+   "seconds": 729.8,
+   "reward": 1348.204345703125,
+   "distance": 0.5150800347328186,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 2408197,
+   "seconds": 919.3,
+   "reward": 2087.045654296875,
+   "distance": 0.9859040975570679,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 3108252,
+   "seconds": 1144.2,
+   "reward": 2120.61083984375,
+   "distance": 1.0028939247131348,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 3711193,
+   "seconds": 1335.2,
+   "reward": 2144.476806640625,
+   "distance": 1.076674222946167,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 4316887,
+   "seconds": 1525.9,
+   "reward": 2134.855224609375,
+   "distance": 1.0709987878799438,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 4800385,
+   "seconds": 1681.8,
+   "reward": 2167.7080078125,
+   "distance": 1.107151985168457,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 5413617,
+   "seconds": 1872.5,
+   "reward": 2123.038818359375,
+   "distance": 1.0598514080047607,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 6031662,
+   "seconds": 2063.1,
+   "reward": 2147.3486328125,
+   "distance": 1.0992140769958496,
+   "fell": 0.0,
+   "length": 500.0
+  }
+ ]
+}
