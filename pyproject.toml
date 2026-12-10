@@ -5,6 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "brax>=0.14.2",
     "jax[cuda12]>=0.12.1",
+    "matplotlib>=3.11.2",
     "mujoco>=4.0.1",
     "mujoco-mjx>=4.0.1",
     "numpy>=2.5.5",

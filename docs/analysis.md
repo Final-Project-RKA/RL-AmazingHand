@@ -127,10 +127,43 @@ Fingertip movement (mm) from `home`, for a combined offset of ±0.5 rad:
 | Ring | +34, +8 | −24, +8 | ±10–13 |
 | Thumb | −35, +28 | +49, −4 | ±17–19 |
 
-**Main finding:** a fingertip can move 3–5 cm along x but barely lifts (under 1 cm for the three
-fingers), because at `home` the tip sits near the bottom of its arc. So a gait can't simply lift
-a foot and swing it forward the way a legged animal does. It has to rely on finger order (which
-fingers carry the weight), an uneven stroke (slow push, quick return) and the hand rocking.
+**Main finding:** within the ±0.5 rad action range every method uses, a fingertip moves 3–5 cm
+along x but lifts only about 0.5–2 cm, because at `home` the tip sits near the bottom of its arc
+(like a pendulum: little height change near the bottom, which is why curling either way lifts it).
+So within that range a gait can't lift a foot and swing it forward the way a legged animal does.
+It has to rely on finger order (which fingers carry the weight), an uneven stroke (slow push,
+quick return) and the hand rocking.
+
+### Beyond the action range (checked 2026-12-11)
+
+The servos can turn ±1.57 rad; the ±0.5 rad limit is our choice (`ACTION_SCALE`). Same setup,
+larger curls (mm from `home`; "up" is z, forward/back is x):
+
+| Finger | −0.5 rad | −0.75 rad | −1.0 rad |
+|---|---|---|---|
+| Index | 8 up, 38 forward | 21 up, 57 forward | 40 up, 72 forward |
+| Middle | 18 up, 40 forward | 38 up, 55 forward | 63 up, 64 forward |
+| Ring | 8 up, 34 forward | 22 up, 51 forward | 42 up, 65 forward |
+| Thumb | 28 up, 35 back | 37 up, 40 back | 39 up, 41 back |
+
+Then, with the hand standing, each finger lifted alone (slow curl up and back down, 3 s):
+
+| Finger | 0.25 rad | 0.5 rad | 0.75 rad | 1.0 rad |
+|---|---|---|---|---|
+| Index, middle, thumb | stands | stands | stands | stands (no extra tilt) |
+| Ring | stands | **falls** | **falls** | tips to 58° (just under the 60° fall limit) |
+
+- **The hand can lift its fingers 4–6 cm**, just not within the action range we train with.
+- **The ring finger can't be spared.** Lifting it even about 1 cm tips the hand over; the other
+  three tips likely don't surround the centre of mass. Index, middle and thumb each lift freely.
+- So a stepping gait is physically possible, but it needs a wider action range and has to keep
+  the ring finger planted (or shift weight first). The ±0.5 rad limit was kept because large
+  motions knocked the hand over in early tests. The shuffle every method found is partly a
+  result of that choice, not proof that the hand can't step.
+- Videos: `results/finger_lift_air.mp4` (pinned in the air, each finger to ±1.0 rad) and
+  `results/finger_lift_floor.mp4` (standing, each finger lifted to −1.0 rad in turn; the hand
+  tips over at the ring finger, so the thumb segment shows a fallen hand), made by
+  `src/finger_lift_video.py`.
 
 ## 6. The hand-tuned gait (`src/cpg.py`)
 
@@ -323,6 +356,30 @@ the observation (36 inputs).
 - **Real-hand concern:** mean servo load is 87% of the force limit (CPG 39%), and a 6 Hz
   shuffle may be beyond what MG90S servos can follow. Worth limiting before any transfer:
   a lower speed cap, a larger action-rate penalty, or a servo speed limit in the sim.
+
+### Across training seeds (6M steps each, about 35 min per seed)
+
+The first ARS result came from one training run (seed 0). Three more seeds with the same
+settings (`--seed 1..3`; a fifth run was cut off), scored on the same 32 episodes:
+
+| Seed | Distance (20 s) | Speed | Fell | Load | Training eval (10 s) |
+|---|---|---|---|---|---|
+| 0 (`ars_noclock`) | 2.087 m | 0.104 m/s | 0% | 0.87 | 1.118 m |
+| 1 | 1.463 m | 0.073 m/s | 0% | 0.89 | 1.063 m |
+| 2 | 1.936 m | 0.097 m/s | 0% | 0.89 | 1.114 m |
+| 3 | 1.984 m | 0.099 m/s | 0% | 0.90 | 1.185 m |
+| **Mean ± std** | **1.87 ± 0.24 m** | **0.093 m/s** | **0%** | **0.89** | |
+
+- **ARS walks 2.3× as far as the hand-tuned gait on average** (1.87 m vs 0.83 m), and every
+  seed beats it by at least 1.7×. No seed fell.
+- **Seed 0 was the luckiest run;** report the mean, not 2.09 m.
+- **All seeds learn equally fast in training** (curves overlap, about 0.11 m/s in the 10 s
+  training evals), but seed 1 keeps only 0.073 m/s over the 20 s scoring episodes. Training
+  episodes are 10 s, so nothing teaches the policy to hold its pace after that: seed 1 slows or
+  drifts off the +x line in the second half.
+- **Every seed has the same high servo load (0.87–0.90)**, so the strain is a property of the
+  ARS solution, not of one run.
+- Figures: `results/figures/distance.png` and `results/figures/training.png` (`src/figures.py`).
 
 ### Gentler reward for the real hand (15M steps, 80 min)
 
