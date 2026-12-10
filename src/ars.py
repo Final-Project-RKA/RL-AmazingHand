@@ -45,13 +45,19 @@ def main() -> None:
                     help="subtracted from each step's reward (ARS uses it to cancel the "
                          "alive bonus so standing still isn't a comfortable optimum)")
     ap.add_argument("--evals", type=int, default=20)
+    ap.add_argument("--progress-cap", type=float, default=2.0,
+                    help="reward counts forward speed up to this many times the command")
+    ap.add_argument("--w-action-rate", type=float, default=0.05, help="jerky-command penalty")
+    ap.add_argument("--w-torque", type=float, default=0.05, help="servo load penalty")
     ap.add_argument("--name", default="ars", help="results file name")
     args = ap.parse_args()
     if args.quick:
         args.steps, args.directions, args.top, args.evals = 2 * 16 * 100 * 2, 16, 8, 2
         args.episode = 100
 
-    env = BraxHandEnv(clock_hz=args.clock)
+    env_kwargs = dict(clock_hz=args.clock, progress_cap=args.progress_cap,
+                      w_action_rate=args.w_action_rate, w_torque=args.w_torque)
+    env = BraxHandEnv(**env_kwargs)
     curve = []
     start = time.time()
 
@@ -69,6 +75,8 @@ def main() -> None:
     print(f"ARS: {args.steps / 1e6:.1f}M steps, {args.directions} directions (top {args.top}), "
           f"{args.episode * 0.02:.0f} s episodes, "
           f"step {args.step_size}, noise {args.noise}, reward shift {args.reward_shift}, "
+          f"progress cap {args.progress_cap}, action-rate {args.w_action_rate}, "
+          f"torque {args.w_torque}, "
           f"clock {args.clock} Hz, obs {env.observation_size}")
     make_policy, params, _ = ars.train(
         environment=env, num_timesteps=int(args.steps), episode_length=args.episode,
@@ -88,7 +96,7 @@ def main() -> None:
         return jnp.clip(running_statistics.normalize(obs, norm) @ w, -1.0, 1.0)
 
     batched = jax.tree.map(lambda x: jnp.repeat(jnp.asarray(x)[None], EVAL_EPISODES, 0), params)
-    scores = run(make_rollout(HandEnv(clock_hz=args.clock), policy), batched,
+    scores = run(make_rollout(HandEnv(**env_kwargs), policy), batched,
                  jax.random.PRNGKey(42))
     print(report(args.name, scores))
 

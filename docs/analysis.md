@@ -411,6 +411,32 @@ Scored on the 32 episodes: **0.067 ± 0.058 m**, no falls, servo load 0.93.
   collapse after 2.3M also suggests the updates are too large (learning rate 3e-4, no
   KL-adaptive schedule).
 
+### Fourth run: lr 1e-4 with adaptive KL (cut off at 19.7M steps): also failed
+
+Learning rate 1e-4, Brax's adaptive-KL schedule (target KL 0.01), otherwise as run 3; 20 evals.
+The run hit the 2-hour limit of the background job at 19.7M steps (the extra evals made it
+slower than runs 1–3), before final scoring, so there are no 32-episode scores or saved
+params. Brax's own eval (32 episodes, 20 s):
+
+| Steps | Eval reward | Distance | Fell |
+|---|---|---|---|
+| 0 (standing) | 956 | 0.000 m | 0% |
+| 2.6M | 903 | 0.030 m | 0% |
+| **3.9M** | **2,228** | **0.814 m** | 6% |
+| 5.2M | 494 | 0.124 m | 97% |
+| 6.6M | 313 | 0.021 m | 84% |
+| 9.2M–19.7M | 631–820 | 0.015–0.113 m | 0–3% |
+
+Same story as run 3, with a higher peak: at 3.9M steps PPO walked 0.81 m (about the CPG's
+distance, though with 6% falls), then collapsed into falling and settled back into the braced,
+high-load posture. The adaptive learning rate did not prevent the collapse.
+
+### PPO summary
+
+Four runs, about 7.5 hours of GPU time: none ended walking. Two of them briefly found a gait
+(0.43 m and 0.81 m) and lost it within the next ~2M steps. ARS reached 2.09 m with default
+settings in 34 minutes on the same env, reward and observations.
+
 ## 10. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).

@@ -74,7 +74,8 @@ METRICS = ("distance", "palm_contact", "load", "fell")
 
 class HandEnv:
     def __init__(self, command_range: tuple[float, float] = (TARGET_SPEED, TARGET_SPEED),
-                 clock_hz: float | None = None) -> None:
+                 clock_hz: float | None = None, progress_cap: float = PROGRESS_CAP,
+                 w_action_rate: float = W_ACTION_RATE, w_torque: float = W_TORQUE) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -83,6 +84,11 @@ class HandEnv:
         rhythm directly; the real hand can count time too."""
         self.command_range = command_range
         self.clock_hz = clock_hz
+        # Reward knobs; the defaults reproduce every run before 2026-12-10. Raising them gives a
+        # gentler gait (slower, smoother, lower servo load) for the real hand.
+        self.progress_cap = progress_cap
+        self.w_action_rate = w_action_rate
+        self.w_torque = w_torque
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -160,13 +166,13 @@ class HandEnv:
         step = state.step + 1
         done = fell | diverged | (step >= EPISODE_STEPS)
 
-        cap = PROGRESS_CAP * state.command
+        cap = self.progress_cap * state.command
         progress = jnp.clip(moved / CONTROL_DT, -cap, cap) / state.command
         reward = (W_PROGRESS * progress
                   + W_ALIVE * ~fell
                   + W_UPRIGHT * up_z
-                  - W_ACTION_RATE * jnp.sum((action - state.last_action) ** 2)
-                  - W_TORQUE * jnp.sum(load ** 2)
+                  - self.w_action_rate * jnp.sum((action - state.last_action) ** 2)
+                  - self.w_torque * jnp.sum(load ** 2)
                   - W_PALM * palm_contact)
         reward = jnp.where(diverged, 0.0, reward)
 
