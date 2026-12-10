@@ -49,6 +49,7 @@ def main() -> None:
                     help="reward counts forward speed up to this many times the command")
     ap.add_argument("--w-action-rate", type=float, default=0.05, help="jerky-command penalty")
     ap.add_argument("--w-torque", type=float, default=0.05, help="servo load penalty")
+    ap.add_argument("--seed", type=int, default=0, help="training seed")
     ap.add_argument("--name", default="ars", help="results file name")
     args = ap.parse_args()
     if args.quick:
@@ -77,13 +78,13 @@ def main() -> None:
           f"step {args.step_size}, noise {args.noise}, reward shift {args.reward_shift}, "
           f"progress cap {args.progress_cap}, action-rate {args.w_action_rate}, "
           f"torque {args.w_torque}, "
-          f"clock {args.clock} Hz, obs {env.observation_size}")
+          f"clock {args.clock} Hz, obs {env.observation_size}, seed {args.seed}")
     make_policy, params, _ = ars.train(
         environment=env, num_timesteps=int(args.steps), episode_length=args.episode,
         number_of_directions=args.directions, top_directions=args.top,
         step_size=args.step_size, exploration_noise_std=args.noise,
         normalize_observations=True, reward_shift=args.reward_shift,
-        num_evals=args.evals, num_eval_envs=EVAL_EPISODES, progress_fn=progress, seed=0)
+        num_evals=args.evals, num_eval_envs=EVAL_EPISODES, progress_fn=progress, seed=args.seed)
     train_s = time.time() - start
     print(f"  trained in {train_s:.0f} s")
 
