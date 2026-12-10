@@ -75,7 +75,8 @@ METRICS = ("distance", "palm_contact", "load", "fell")
 class HandEnv:
     def __init__(self, command_range: tuple[float, float] = (TARGET_SPEED, TARGET_SPEED),
                  clock_hz: float | None = None, progress_cap: float = PROGRESS_CAP,
-                 w_action_rate: float = W_ACTION_RATE, w_torque: float = W_TORQUE) -> None:
+                 w_action_rate: float = W_ACTION_RATE, w_torque: float = W_TORQUE,
+                 action_scale: float = ACTION_SCALE, w_posture: float = 0.0) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -89,6 +90,11 @@ class HandEnv:
         self.progress_cap = progress_cap
         self.w_action_rate = w_action_rate
         self.w_torque = w_torque
+        # action_scale: rad of servo travel for an action of 1; smaller keeps random exploration
+        # near the standing pose. w_posture: penalty on the squared joint offset from home, so
+        # drifting into a braced pose costs reward. Defaults reproduce the earlier runs.
+        self.action_scale = action_scale
+        self.w_posture = w_posture
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -150,7 +156,7 @@ class HandEnv:
 
     def step(self, state: State, action: jax.Array) -> State:
         action = jnp.clip(action, -1.0, 1.0)
-        ctrl = jnp.clip(self.home_ctrl + ACTION_SCALE * action, self.ctrl_low, self.ctrl_high)
+        ctrl = jnp.clip(self.home_ctrl + self.action_scale * action, self.ctrl_low, self.ctrl_high)
         data = state.data.replace(ctrl=ctrl)
         data = jax.lax.fori_loop(0, self.substeps, lambda _, d: mjx.step(self.mx, d), data)
 
@@ -173,7 +179,8 @@ class HandEnv:
                   + W_UPRIGHT * up_z
                   - self.w_action_rate * jnp.sum((action - state.last_action) ** 2)
                   - self.w_torque * jnp.sum(load ** 2)
-                  - W_PALM * palm_contact)
+                  - W_PALM * palm_contact
+                  - self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2))
         reward = jnp.where(diverged, 0.0, reward)
 
         metrics = {"distance": jnp.where(diverged, 0.0, moved),
