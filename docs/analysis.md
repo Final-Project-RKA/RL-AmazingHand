@@ -324,6 +324,31 @@ the observation (36 inputs).
   shuffle may be beyond what MG90S servos can follow. Worth limiting before any transfer:
   a lower speed cap, a larger action-rate penalty, or a servo speed limit in the sim.
 
+### Gentler reward for the real hand (15M steps, 80 min)
+
+Same ARS, no clock, with three reward changes (`--progress-cap 1 --w-action-rate 0.5
+--w-torque 0.15`): speed counts only up to 1× the command (was 2×), the penalty on changing
+servo commands is 10× (0.5) and the servo load penalty 3× (0.15).
+
+| Policy (same 32 episodes) | Distance (20 s) | Speed | Fell | Load | Mean \|Δa\| | Rhythm |
+|---|---|---|---|---|---|---|
+| CPG gait, 2.25 Hz | 0.830 m | 0.041 m/s | 0% | 0.39 | 0.08 | 2.25 Hz |
+| ARS, no clock | 2.087 ± 0.069 m | 0.104 m/s | 0% | 0.87 | 0.24 | ~6.3 Hz |
+| **ARS, gentle reward** | **2.194 ± 0.035 m** | **0.110 m/s** | **0%** | **0.85** | **0.15** | ~6.3 Hz |
+
+- **Smoother commands, same gait.** Command changes per step dropped by 39% (0.24 → 0.15),
+  but servo load barely moved (0.87 → 0.85) and the rhythm is still about 6.3 Hz.
+- **It still walks at twice the target.** Capping per-step speed at 1× removes the reward
+  for going faster but nothing makes it slow down, so ARS kept the fast gait it found.
+  It even walks a little further and more consistently (± 0.035 m).
+- **Training plateaued at about 5M steps** (10 s eval distance about 1.1 m from 5M to 15M),
+  so a longer run would not change this.
+- **The load is the gait's posture, not its jerkiness.** Penalties on the reward alone don't
+  pull ARS off this gait. To get a real-hand-friendly gait, the limits probably need to be in
+  the sim itself: a servo speed limit, a lower force limit, or penalizing speed above the
+  command instead of only clipping it.
+- Files: `results/ars_gentle.json`, `results/ars_gentle_params.npz`, `results/ars_gentle.mp4`.
+
 ## 9. PPO (`src/ppo.py`)
 
 Brax's PPO: policy MLP 4 × 128 (swish), value MLP 5 × 256, tanh-squashed Gaussian actions.
