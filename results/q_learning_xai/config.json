@@ -1,0 +1,40 @@
+{
+  "exp_id": "E_QL_XAI",
+  "parent": "src/q_learning.py (3.000 keputusan; docs/analysis.md \u00a77)",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "variants": {
+    "full": 1,
+    "gait_only": 0
+  },
+  "n_envs": 256,
+  "train_decisions": 3000,
+  "snap_every": 150,
+  "alpha": 0.1,
+  "gamma": 0.9,
+  "eps": [
+    0.5,
+    0.05
+  ],
+  "decision_steps": 25,
+  "calib_seed": 1,
+  "eval_seed": 42,
+  "eval_episodes": 64,
+  "snap_eval_episodes": 32,
+  "landscape_episodes": 32,
+  "perm_episodes": 64,
+  "branch_episodes": 32,
+  "branch_at": [
+    8,
+    16,
+    24
+  ],
+  "branch_horizon": 12,
+  "min_visits": 5,
+  "chunk": 1024,
+  "bootstrap": 10000,
+  "debug": 0
+}
