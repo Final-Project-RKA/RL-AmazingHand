@@ -23,7 +23,7 @@ from brax.io import model
 from brax.training.agents.ppo import networks as ppo_networks
 from brax.training.agents.ppo import train as ppo
 
-from brax_env import BraxHandEnv
+from brax_env import BraxHandEnv, add_env_args, env_kwargs
 from cpg import RESULTS
 from evaluate import make_rollout, report, run
 from hand_env import EPISODE_STEPS, HandEnv
@@ -59,13 +59,14 @@ def main() -> None:
     ap.add_argument("--discount", type=float, default=0.99)
     ap.add_argument("--evals", type=int, default=20)
     ap.add_argument("--name", default="ppo", help="results file name")
+    add_env_args(ap)
     args = ap.parse_args()
     unroll, batch, minibatches = 20, 512, 32  # 16,384 x 20 = 327,680 steps per update round
     if args.quick:
         args.steps, args.envs, args.evals = 2 * 64 * 20 * 4, 64, 2
         unroll, batch, minibatches = 20, 32, 4
 
-    env = BraxHandEnv()
+    env = BraxHandEnv(**env_kwargs(vars(args)))
     curve = []
     start = time.time()
     latest, best = {}, {"distance": -float("inf")}
@@ -90,7 +91,7 @@ def main() -> None:
 
     print(f"PPO: {args.steps / 1e6:.1f}M steps, {args.envs} envs, lr {args.lr}, "
           f"entropy {args.entropy}, discount {args.discount}, initial noise {args.noise}, "
-          f"adaptive KL {not args.no_adaptive_kl}")
+          f"adaptive KL {not args.no_adaptive_kl}, env {env_kwargs(vars(args))}")
     network_factory = functools.partial(ppo_networks.make_ppo_networks,
                                         policy_hidden_layer_sizes=(128,) * 4,
                                         init_noise_std=args.noise)
@@ -107,7 +108,7 @@ def main() -> None:
     train_s = time.time() - start
     print(f"  trained in {train_s:.0f} s")
 
-    # Score on the plain env, same metrics and episodes as the other methods: the final
+    # Score on the training env, same metrics and episodes as the other methods: the final
     # params, and the best checkpoint by Brax's eval (picked on different episodes).
     def score(p):
         act = make_policy(p, deterministic=True)
@@ -116,7 +117,8 @@ def main() -> None:
             del step
             return act(obs, jax.random.PRNGKey(0))[0]
 
-        return run(make_rollout(HandEnv(), policy), jnp.zeros(EVAL_EPISODES),
+        return run(make_rollout(HandEnv(**env_kwargs(vars(args))), policy),
+                   jnp.zeros(EVAL_EPISODES),
                    jax.random.PRNGKey(42))
 
     scores = score(params)
