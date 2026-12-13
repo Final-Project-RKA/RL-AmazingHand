@@ -1,12 +1,19 @@
 # Hand walking: setup and first results
 
 Working notes on what is built so far, why it is built that way, and what the first results show.
-Numbers are from runs on an RTX 4060 Laptop (8 GB). Last updated 2026-12-08.
+Numbers are from runs on an RTX 4060 Laptop (8 GB), except the Q-learning explanation (section 7)
+and the sim-to-real ablation (section 10), which a teammate ran on an RTX PRO 6000. Last updated
+2026-12-13.
+
+**Headline (2026-12-13):** in simulation ARS walks 2.2× as far as the hand-tuned gait, but on the
+real hand neither moved. A simulated copy of the real hand (servo slack, delay, speed limit, lower
+mass) reproduces that failure, and only an ARS policy trained with those effects randomized walks
+in it (section 10).
 
 ## 1. The problem
 
 The AmazingHand (4 fingers, 2 MG90S servos each, modified by Hilal to report
-their angle; about 0.40 kg, matching the model) stands on its fingertips and
+their angle; the model weighs 0.40 kg, the real hand 0.343 kg) stands on its fingertips and
 should walk forward. We train in simulation (MuJoCo, on the GPU through MJX) and compare:
 
 | Method | Role | Learns? |
@@ -321,6 +328,37 @@ settings (31 min).
 doesn't beat it. Gains came from fixing a poorly tuned rhythm, not from IMU feedback. The
 next step is learning the servo motion itself (ARS, PPO).
 
+### Explaining the policy (3 seeds; `notebook/q_learning_xai.ipynb`, `src/q_analysis.py`)
+
+The 3,000-decision run, retrained with three seeds, plus explainable-AI checks (Shapley values,
+permutation importance, a surrogate decision tree, and whether the Q-values match what actually
+happens). Results in `results/q_learning_xai/`.
+
+| Variant (same 32 episodes) | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|
+| Plain gait, 2.25 Hz ("always keep") | 0.830 m | | |
+| Q-learning with IMU | 0.830 m | 0.839 m | 0.795 m |
+| Q-learning without IMU | 0.831 m | 0.830 m | 0.830 m |
+
+- **Q-learning doesn't reliably beat the plain gait.** Averaged over seeds it is 0.85 cm worse
+  (95% CI −1.3 to −0.4 cm). The spread between seeds (2.3 cm) is twice the spread between
+  episodes, so one run's "win" (0.835 m earlier in this section) doesn't repeat.
+- **The agent starts at the top.** Of the 63 fixed gaits it can reach, the starting one is a
+  narrow peak: every neighbour is at least 25% worse or falls. Q-learning can at best match it.
+- **The rising reward curve is mostly the exploration rate falling,** not a better policy. The
+  variant without IMU equals the plain gait from its first snapshot, yet its training reward
+  still rises from about 32 to 56 per decision.
+- **What it learns is a rhythm regulator.** Frequency dominates its choices (Shapley about 59
+  vs about 12 per IMU feature); lean is never changed and stroke only briefly.
+- **The IMU acts as a clock, not a balance sensor.** At 2.25 Hz the gait phase explains 93–99%
+  of the IMU features, and with no pushes or slopes there is nothing to correct. Without the
+  IMU, all three seeds learn "always keep".
+- **Many decisions are coin flips.** In 62–83% of the states actually visited, the gap between
+  the best and next action is smaller than the noise between seeds, and the three seeds agree
+  on only about 50% of decisions.
+- Next step if Q-learning is revisited: add disturbances (pushes, slopes, friction and mass
+  changes) so feedback has something to correct, and put the gait phase in the state.
+
 SAC was considered and dropped: it is deep RL (neural networks for the policy and Q-function), so
 it doesn't fit as the classic baseline, and PPO already covers the deep side. Brax ships it, so it
 is the fallback if PPO won't train.
@@ -406,6 +444,8 @@ servo commands is 10× (0.5) and the servo load penalty 3× (0.15).
   the sim itself: a servo speed limit, a lower force limit, or penalizing speed above the
   command instead of only clipping it.
 - Files: `results/ars_gentle.json`, `results/ars_gentle_params.npz`, `results/ars_gentle.mp4`.
+- **On the real hand it didn't move** (section 10): its small commands are lost in the servo
+  slack. The sim limits suggested above were then added to `HandEnv` and tested there.
 
 ## 9. PPO (`src/ppo.py`)
 
@@ -520,17 +560,82 @@ Four runs, about 7.5 hours of GPU time: none ended walking. Two of them briefly 
 (0.43 m and 0.81 m) and lost it within the next ~2M steps. ARS reached 2.09 m with default
 settings in 34 minutes on the same env, reward and observations.
 
-## 10. Open questions
+A fifth run in the sim-to-real ablation (`D1`, section 10: 2,048 envs, 30M steps, realistic
+servos and randomization) collapsed the same way, to standing almost still (0.02–0.03 m).
+`src/ppo_v2.py` (smaller action range, posture penalty) is ready but not yet trained.
+
+## 10. Sim-to-real (`notebook/ablation_sim2real.ipynb`, `src/evaluate_sim2real.py`)
+
+**Neither the CPG nor gentle ARS moved on the real hand** (ESP32-S3 at 50 Hz). Measurements of
+the real hand found five gaps from the simulator:
+
+| | Simulator | Real hand | Modelled in `HandEnv` as |
+|---|---|---|---|
+| Mass | 0.40 kg | 0.343 kg | `mass`: scales every body's mass and inertia |
+| Command delay | 0 | 20–60 ms | `delay`: the servo sees the action 1–3 steps late |
+| Servo speed | unlimited | 5.3–11.3 rad/s | `slew`: target moves at most 0.15–0.23 rad per step |
+| Slack (gearbox + linkage) | 0° | 2–3° at the servo, over 15° at the fingertip | `backlash`: dead band per joint |
+| Servo stiffness | kp 6.0 | drops under load | `kp`: 2.0–6.0 |
+
+One servo (`ch4`) also has an 11.7° steady-state error, covered by the backlash range. `HandEnv`
+gained these options plus sensor noise and a fingertip-lift reward (`w_clearance`, `w_drag`);
+their defaults reproduce every earlier run.
+
+**The "proxy" condition** fixes them at the measured values (0.343 kg, 8–15° slack, 40 ms delay,
+0.18 rad/step, kp 3.0) as a stand-in for the real hand. Each step of the ablation adds one
+factor; all ARS runs use the gentle settings (15M steps), scored on the same 32 episodes:
+
+| Run | Adds | Ideal sim | Proxy | Proxy falls | Rhythm (proxy) |
+|---|---|---|---|---|---|
+| CPG | | 0.830 m | 0.028 m | 3% | 2.25 Hz |
+| ARS gentle | | 2.187 m | 0.000 m | 0% | 4.6 Hz |
+| A1 | action range ±0.9 rad | 1.841 m | −0.017 m | 91% | 0.9 Hz |
+| A2 | + lift reward | 0.003 m | −0.072 m | 0% (palm down 98%) | 0.05 Hz |
+| B1 | + 2 Hz clock | 0.026 m | −0.032 m | 81% | 2.6 Hz |
+| C1 | + speed limit and delay | 0.023 m | 0.000 m | 3% (palm down 76%) | 1.5 Hz |
+| **C2** | **+ slack, mass, kp randomized, sensor noise** | 0.084 m | **0.389 ± 0.328 m** | **0%** | 6.1 Hz |
+| D1 | PPO with C2's settings | 0.017 m | 0.030 m | 0% | 2.0 Hz |
+
+- **The proxy reproduces the bench failure.** Gentle ARS drops from 2.19 m to 0.000 m and the CPG
+  from 0.83 m to 0.03 m. A slack sweep in the ideal sim shows gentle ARS walking at 0–4° (2.2 m),
+  slowing at 8° (0.59 m) and stuck from 12°: its ±7–17° commands are used up by the slack. This
+  is the deadlock behind the real-hand result.
+- **C2 is the only policy that walks in the proxy:** 0.39 m in 20 s, no falls, no palm contact,
+  servo load 0.25, and it beats both baselines there (vs gentle ARS +0.39 m, 95% CI +0.27 to
+  +0.50, p < 10⁻⁴). It is poor in the ideal sim (0.08 m): it relies on the delay, speed limit and
+  slack it trained with.
+- **C2 really lifts fingers:** index 15 mm and ring 11 mm (95th percentile gap to the floor)
+  while upright, where gentle ARS and A1 never pass 3 mm. It lifts the ring finger only briefly
+  at its 6 Hz rhythm, which is how it avoids the fall seen in section 5's standing-lift test.
+- **A wider action range alone (A1) doesn't lift fingers** (1–5 mm in the ideal sim, same as
+  gentle ARS) and falls in 91% of proxy episodes.
+- **The lift reward can be cheated.** Without randomization (A2, B1, C1) the policy vibrates one
+  lifted finger at 25 Hz, so half its steps count as a forward swing, and the hand doesn't move.
+  C2's randomization closed this loophole, but the reward should be fixed (per-cycle tip
+  progress, or a penalty on high-frequency commands).
+- **PPO (D1) collapsed to standing still again** (section 9).
+- **Whether the clock prevents the slack deadlock is still open:** A2 and B1 were meant to answer
+  it but neither walks.
+
+Caveats: one training seed per variant (the CIs cover episodes, not training); the proxy is
+itself a model (backlash on the joint target, joint sensor read after the slack); the proxy's
+mass, delay, speed and kp lie inside C2's training ranges, which favours it; C2's 6 Hz rhythm
+with 66° of command range needs about 4 rad/s, near the servos' measured lower limit.
+
+**Next for the real hand:** deploy C2 (`results/abl_C2_params.npz`, 36 observations with the 2 Hz
+clock, action scale 0.9) for 3 × 15 s while logging servo temperature and command–position lag;
+tighten the linkage, since gentle ARS still walks at up to 4–8° of slack; fix the lift reward and
+rerun A2/B1.
+
+## 11. Open questions
 
 - Target speed and walking direction (now 0.05 m/s along world +x).
 - How much room the standing pose leaves. In an early test, swinging all fingers ±0.15 rad from
   `home` put the palm on the floor; the gait search found gaits with 0.2 rad strokes that don't,
   so it depends on how the fingers move. Larger strokes did knock the hand down. A different
   standing pose may give every method, learned or not, more room.
-- **Making ARS's gait real-hand friendly.** The gentle reward (section 8) smoothed the commands
-  but kept the 6.3 Hz, 85%-load gait, so the next try should put the limits in the sim:
-  - a servo speed limit (cap how far each target may move per 0.02 s step, roughly the
-    MG90S's no-load speed);
-  - a lower force limit closer to the real MG90S, so high-load postures can't hold up the hand;
-  - a penalty for walking faster than the command, instead of only clipping the reward.
-  Retrain ARS with these and compare distance, load and rhythm against `ars_gentle`.
+- **Making ARS's gait real-hand friendly.** Partly answered by section 10: putting the servo
+  speed limit, delay and slack in the sim (C2) gave a gait at load 0.25 that walks in the proxy.
+  Still open: C2 on the real hand, more training seeds for C2, a lower force limit, and a penalty
+  for walking faster than the command instead of only clipping the reward.
+- **Does C2 transfer?** The proxy is a model; only the bench test can tell.
