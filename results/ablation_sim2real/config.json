@@ -1,0 +1,90 @@
+{
+  "exp_id": "E_ABL_S2R",
+  "parent": "src/ars.py (ARS gentle; docs/analysis.md \u00a78)",
+  "runs": {
+    "M0-CPG": [
+      "cpg",
+      "CPG",
+      "CPG 2,25 Hz"
+    ],
+    "M0-ARS": [
+      "ars_gentle",
+      "ARS",
+      "ARS gentle"
+    ],
+    "A1": [
+      "abl_A1",
+      "ARS",
+      "aksi 0,9"
+    ],
+    "A2": [
+      "abl_A2",
+      "ARS",
+      "+ clearance"
+    ],
+    "B1": [
+      "abl_B1",
+      "ARS",
+      "+ clock 2 Hz"
+    ],
+    "C1": [
+      "abl_C1",
+      "ARS",
+      "+ slew & delay"
+    ],
+    "C2": [
+      "abl_C2",
+      "ARS",
+      "+ full DR"
+    ],
+    "D1": [
+      "abl_D1",
+      "PPO",
+      "PPO di C2"
+    ]
+  },
+  "conditions": {
+    "ideal": {},
+    "proxy": {
+      "mass": [
+        0.343,
+        0.343
+      ],
+      "backlash": [
+        0.14,
+        0.26
+      ],
+      "delay": [
+        2,
+        2
+      ],
+      "slew": [
+        0.18,
+        0.18
+      ],
+      "kp": [
+        3.0,
+        3.0
+      ]
+    }
+  },
+  "eval_seed": 42,
+  "eval_episodes": 32,
+  "backlash_sweep_deg": [
+    0,
+    4,
+    8,
+    12,
+    15
+  ],
+  "sweep_runs": [
+    "M0-ARS",
+    "A2",
+    "B1",
+    "C2",
+    "D1"
+  ],
+  "deadband_deg": 15,
+  "bootstrap": 10000,
+  "debug": 0
+}

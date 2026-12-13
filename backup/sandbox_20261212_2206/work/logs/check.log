@@ -1,0 +1,8 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+cpg          ideal: 0.829 ± 0.009 m, fell 0%, load 0.39, clear p95 [9.1, 3.4, 2.0, 7.8] mm, cmd ptp 24.3 deg, 2.25 Hz
+cpg          proxy: 0.027 ± 0.180 m, fell 3%, load 0.22, clear p95 [9.0, 3.3, 2.1, 7.4] mm, cmd ptp 24.2 deg, 2.25 Hz
+ars_gentle   ideal: 2.177 ± 0.039 m, fell 0%, load 0.84, clear p95 [5.1, 1.2, 1.3, 0.0] mm, cmd ptp 21.6 deg, 6.30 Hz
+ars_gentle   proxy: -0.000 ± 0.001 m, fell 0%, load 0.04, clear p95 [2.8, -0.5, 0.0, -0.5] mm, cmd ptp 10.6 deg, 4.60 Hz
+saved /marimo/RL-AmazingHand/results/sim2real_check.json
+END

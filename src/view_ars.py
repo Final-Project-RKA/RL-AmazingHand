@@ -19,6 +19,7 @@ import mujoco
 import numpy as np
 
 from cpg import RESULTS
+from evaluate_sim2real import ideal_kwargs
 from hand_env import CONTROL_DT, EPISODE_STEPS, HandEnv
 from scene import MJX_WORLD_PATH
 
@@ -27,7 +28,7 @@ def rollout(name: str):
     settings = json.loads((RESULTS / f"{name}.json").read_text())["settings"]
     p = np.load(RESULTS / f"{name}_params.npz")
     w, mean, std = (jnp.asarray(p[k]) for k in ("weights", "mean", "std"))
-    env = HandEnv(clock_hz=settings["clock"])  # reward settings don't affect the rollout
+    env = HandEnv(**ideal_kwargs(settings))  # reward settings don't affect the rollout
 
     def body(st, _):
         act = jnp.clip(((st.obs - mean) / std) @ w, -1.0, 1.0)

@@ -1,0 +1,118 @@
+{
+  "train_minutes": 143.60781312783558,
+  "train_steps_per_s": 13369.746103513677,
+  "keep_distance": 0.8297354578971863,
+  "full_distance_per_seed": [
+    0.83,
+    0.8388,
+    0.7951
+  ],
+  "gait_only_distance_per_seed": [
+    0.8305,
+    0.8298,
+    0.8295
+  ],
+  "full_vs_keep": {
+    "diff": -0.008473529480397701,
+    "ci_lo": -0.013041988550685345,
+    "ci_hi": -0.003924342384561899,
+    "p_wilcoxon": 0.000632421113550663,
+    "p_ttest": 0.0005754195735789835
+  },
+  "full_vs_gait_only": {
+    "diff": -0.008655899204313755,
+    "ci_lo": -0.0131633794400841,
+    "ci_hi": -0.004214130504988135,
+    "p_wilcoxon": 0.0011535335797816515,
+    "p_ttest": 0.0003891366068273783
+  },
+  "fell_full_pct": 0.0,
+  "decomp_eps_share_pct": [
+    13.6,
+    13.7,
+    14.0
+  ],
+  "greedy_snapshot_first_last_full": [
+    0.418,
+    0.817
+  ],
+  "states_visited_full": [
+    1242,
+    1263,
+    1256
+  ],
+  "rollout_decisions_seed_agree_pct": 49.8046875,
+  "gap_below_noise_rollout_pct": [
+    62.3,
+    83.2,
+    78.9
+  ],
+  "shap_faster_slower": {
+    "gravity_x": 11.98,
+    "gravity_y": 11.4,
+    "gyro": 11.73,
+    "freq": 59.35,
+    "stroke": 11.27,
+    "bias": 8.04
+  },
+  "shap_keep": {
+    "gravity_x": 9.72,
+    "gravity_y": 8.23,
+    "gyro": 6.68,
+    "freq": 15.87,
+    "stroke": 16.31,
+    "bias": 14.94
+  },
+  "perm_action_change_pct": {
+    "gravity_x": 43.3,
+    "gravity_y": 42.5,
+    "gyro": 36.3,
+    "freq": 64.7,
+    "stroke": 40.6,
+    "bias": 0.7
+  },
+  "perm_distance_change": {
+    "gravity_x": -0.373,
+    "gravity_y": -0.316,
+    "gyro": -0.229,
+    "freq": -0.515,
+    "stroke": -0.558,
+    "bias": -0.006
+  },
+  "tree_depth3_fidelity_rollout_pct": 93.0078125,
+  "faith_spearman": [
+    0.722,
+    0.672,
+    0.702
+  ],
+  "faith_greedy_is_best_pct": [
+    37.5,
+    36.5,
+    27.1
+  ],
+  "faith_nondeterminism": [
+    26.1,
+    20.5,
+    29.1
+  ],
+  "occupancy_225_pct": [
+    41.2,
+    54.5,
+    42.0
+  ],
+  "landscape_best": {
+    "freq [Hz]": 2.25,
+    "stroke [rad]": 0.15,
+    "bias [rad]": -0.1,
+    "jarak [m]": 0.828
+  },
+  "r2_gait": 0.3782525416538542,
+  "r2_full": 0.5301827788352966,
+  "r2_zone_freq": 0.11839187978143428,
+  "r2_zone_full": 0.4778394401073456,
+  "r2_imu_given_phase_225": {
+    "R\u00b2 gravity_x | fase": 0.987,
+    "R\u00b2 gravity_y | fase": 0.959,
+    "R\u00b2 gyro | fase": 0.928
+  }
+}
