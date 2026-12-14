@@ -88,7 +88,15 @@ METRICS = ("distance", "palm_contact", "load", "fell")
 class HandEnv:
     def __init__(self, command_range: tuple[float, float] = (TARGET_SPEED, TARGET_SPEED),
                  clock_hz: float | None = None, progress_cap: float = PROGRESS_CAP,
-                 w_action_rate: float = W_ACTION_RATE, w_torque: float = W_TORQUE) -> None:
+                 w_action_rate: float = W_ACTION_RATE, w_torque: float = W_TORQUE,
+                 action_scale: float = ACTION_SCALE, w_clearance: float = 0.0,
+                 w_drag: float = 0.0, delay: tuple[int, int] = (0, 0),
+                 slew: tuple[float, float] | None = None,
+                 backlash: tuple[float, float] = (0.0, 0.0),
+                 mass: tuple[float, float] | None = None,
+                 kp: tuple[float, float] | None = None,
+                 jpos_noise: float = 0.0, imu_noise: float = 0.0,
+                 w_posture: float = 0.0) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -116,6 +124,15 @@ class HandEnv:
         self.progress_cap = progress_cap
         self.w_action_rate = w_action_rate
         self.w_torque = w_torque
+        self.action_scale = action_scale
+        self.w_clearance, self.w_drag = w_clearance, w_drag
+        assert 0 <= delay[0] <= delay[1] <= MAX_DELAY
+        self.delay, self.slew, self.backlash = delay, slew, backlash
+        self.mass, self.kp = mass, kp
+        self.jpos_noise, self.imu_noise = jpos_noise, imu_noise
+        # w_posture: penalty on the squared joint offset from home, so drifting into a braced
+        # pose costs reward (ppo_v2.py). The default reproduces the earlier runs.
+        self.w_posture = w_posture
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -204,7 +221,15 @@ class HandEnv:
 
     def step(self, state: State, action: jax.Array) -> State:
         action = jnp.clip(action, -1.0, 1.0)
-        ctrl = jnp.clip(self.home_ctrl + ACTION_SCALE * action, self.ctrl_low, self.ctrl_high)
+        # Actuator chain: delay, then the servo's speed limit, then backlash in the linkage.
+        # With the defaults each stage passes the target through unchanged.
+        dr = state.dr
+        actions = jnp.concatenate([action[None], state.actions[:-1]])
+        target = jnp.clip(self.home_ctrl + self.action_scale * actions[dr["delay"]],
+                          self.ctrl_low, self.ctrl_high)
+        servo = state.servo + jnp.clip(target - state.servo, -dr["slew"], dr["slew"])
+        half = dr["backlash"] / 2
+        ctrl = jnp.clip(state.data.ctrl, servo - half, servo + half)
         data = state.data.replace(ctrl=ctrl)
         mx = self._model(dr)
         data = jax.lax.fori_loop(0, self.substeps, lambda _, d: mjx.step(mx, d), data)
@@ -234,7 +259,10 @@ class HandEnv:
                   + W_UPRIGHT * up_z
                   - self.w_action_rate * jnp.sum((action - state.last_action) ** 2)
                   - self.w_torque * jnp.sum(load ** 2)
-                  - W_PALM * palm_contact)
+                  - W_PALM * palm_contact
+                  + self.w_clearance * swing_clear
+                  - self.w_drag * drag
+                  - self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2))
         reward = jnp.where(diverged, 0.0, reward)
 
         metrics = {"distance": jnp.where(diverged, 0.0, moved),

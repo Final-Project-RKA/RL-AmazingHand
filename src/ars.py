@@ -44,10 +44,8 @@ def main() -> None:
                     help="subtracted from each step's reward (ARS uses it to cancel the "
                          "alive bonus so standing still isn't a comfortable optimum)")
     ap.add_argument("--evals", type=int, default=20)
-    ap.add_argument("--progress-cap", type=float, default=2.0,
-                    help="reward counts forward speed up to this many times the command")
-    ap.add_argument("--w-action-rate", type=float, default=0.05, help="jerky-command penalty")
-    ap.add_argument("--w-torque", type=float, default=0.05, help="servo load penalty")
+    add_env_args(ap)
+    ap.add_argument("--seed", type=int, default=0, help="training seed")
     ap.add_argument("--name", default="ars", help="results file name")
     args = ap.parse_args()
     if args.quick:
@@ -74,7 +72,8 @@ def main() -> None:
           f"step {args.step_size}, noise {args.noise}, reward shift {args.reward_shift}, "
           f"progress cap {args.progress_cap}, action-rate {args.w_action_rate}, "
           f"torque {args.w_torque}, "
-          f"clock {args.clock} Hz, obs {env.observation_size}")
+          f"clock {args.clock} Hz, obs {env.observation_size}, "
+          f"seed {args.seed}, env {env_kwargs(vars(args))}")
     make_policy, params, _ = ars.train(
         environment=env, num_timesteps=int(args.steps), episode_length=args.episode,
         number_of_directions=args.directions, top_directions=args.top,
