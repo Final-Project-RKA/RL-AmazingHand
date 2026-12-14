@@ -21,7 +21,7 @@ import numpy as np
 from brax.training.acme import running_statistics
 from brax.training.agents.ars import train as ars
 
-from brax_env import BraxHandEnv
+from brax_env import BraxHandEnv, add_env_args, env_kwargs
 from cpg import RESULTS
 from evaluate import make_rollout, report, run
 from hand_env import EPISODE_STEPS, HandEnv
@@ -33,7 +33,6 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="smoke test, nothing saved")
     ap.add_argument("--steps", type=float, default=20e6, help="training control steps")
-    ap.add_argument("--clock", type=float, default=None, help="clock input frequency, Hz")
     ap.add_argument("--directions", type=int, default=128,
                     help="2 envs each; MJX needs about 256 envs to fill the GPU")
     ap.add_argument("--top", type=int, default=64, help="best directions used per update")
@@ -49,16 +48,13 @@ def main() -> None:
                     help="reward counts forward speed up to this many times the command")
     ap.add_argument("--w-action-rate", type=float, default=0.05, help="jerky-command penalty")
     ap.add_argument("--w-torque", type=float, default=0.05, help="servo load penalty")
-    ap.add_argument("--seed", type=int, default=0, help="training seed")
     ap.add_argument("--name", default="ars", help="results file name")
     args = ap.parse_args()
     if args.quick:
         args.steps, args.directions, args.top, args.evals = 2 * 16 * 100 * 2, 16, 8, 2
         args.episode = 100
 
-    env_kwargs = dict(clock_hz=args.clock, progress_cap=args.progress_cap,
-                      w_action_rate=args.w_action_rate, w_torque=args.w_torque)
-    env = BraxHandEnv(**env_kwargs)
+    env = BraxHandEnv(**env_kwargs(vars(args)))
     curve = []
     start = time.time()
 
@@ -78,7 +74,7 @@ def main() -> None:
           f"step {args.step_size}, noise {args.noise}, reward shift {args.reward_shift}, "
           f"progress cap {args.progress_cap}, action-rate {args.w_action_rate}, "
           f"torque {args.w_torque}, "
-          f"clock {args.clock} Hz, obs {env.observation_size}, seed {args.seed}")
+          f"clock {args.clock} Hz, obs {env.observation_size}")
     make_policy, params, _ = ars.train(
         environment=env, num_timesteps=int(args.steps), episode_length=args.episode,
         number_of_directions=args.directions, top_directions=args.top,
@@ -88,7 +84,8 @@ def main() -> None:
     train_s = time.time() - start
     print(f"  trained in {train_s:.0f} s")
 
-    # Score on the plain env with the same metrics and episodes as the other methods.
+    # Score on the training env (its randomization included) with the same metrics and
+    # episodes as the other methods; evaluate_sim2real.py scores it on fixed conditions.
     normalizer, weights = params
 
     def policy(p, obs, step):
@@ -97,7 +94,7 @@ def main() -> None:
         return jnp.clip(running_statistics.normalize(obs, norm) @ w, -1.0, 1.0)
 
     batched = jax.tree.map(lambda x: jnp.repeat(jnp.asarray(x)[None], EVAL_EPISODES, 0), params)
-    scores = run(make_rollout(HandEnv(**env_kwargs), policy), batched,
+    scores = run(make_rollout(HandEnv(**env_kwargs(vars(args))), policy), batched,
                  jax.random.PRNGKey(42))
     print(report(args.name, scores))
 
