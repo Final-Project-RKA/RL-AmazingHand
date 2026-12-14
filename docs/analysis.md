@@ -5,8 +5,9 @@ Numbers are from runs on an RTX 4060 Laptop (8 GB), except the Q-learning explan
 and the sim-to-real ablation (section 10), which a teammate ran on an RTX PRO 6000. Last updated
 2026-12-13.
 
-**Headline (2026-12-13):** in simulation ARS walks 2.2× as far as the hand-tuned gait, but on the
-real hand neither moved. A simulated copy of the real hand (servo slack, delay, speed limit, lower
+**Headline (2026-12-14):** in simulation ARS walks 2.2× as far as the hand-tuned gait and PPO v2's
+best checkpoint 3.9× (3.27 m, section 9), but on the real hand neither CPG nor ARS moved, and PPO
+v2 stalls in the real-hand proxy too. A simulated copy of the real hand (servo slack, delay, speed limit, lower
 mass) reproduces that failure, and only an ARS policy trained with those effects randomized walks
 in it (section 10).
 
@@ -556,13 +557,59 @@ high-load posture. The adaptive learning rate did not prevent the collapse.
 
 ### PPO summary
 
-Four runs, about 7.5 hours of GPU time: none ended walking. Two of them briefly found a gait
+(Written before `ppo_v2`, which walks; see the next subsection.) Four runs, about 7.5 hours of GPU time: none ended walking. Two of them briefly found a gait
 (0.43 m and 0.81 m) and lost it within the next ~2M steps. ARS reached 2.09 m with default
 settings in 34 minutes on the same env, reward and observations.
 
 A fifth run in the sim-to-real ablation (`D1`, section 10: 2,048 envs, 30M steps, realistic
 servos and randomization) collapsed the same way, to standing almost still (0.02–0.03 m).
-`src/ppo_v2.py` (smaller action range, posture penalty) is ready but not yet trained.
+
+### `ppo_v2`: smaller action range and posture penalty (130M steps, 11.9 h): walks
+
+`src/ppo_v2.py`: run 4's settings (2,048 envs, lr 1e-4 with adaptive KL, γ 0.99, noise 0.3,
+entropy 0.001) with two changes aimed at the braced posture runs 1–4 fell into: an action of 1
+moves a servo 0.25 rad (was 0.5), and a penalty of 1.0 × the squared joint offset from `home`
+(`w_posture`). Brax rounded 100M steps up to 130M; eval every 1.3M steps.
+
+| Steps | Eval reward (20 s) | Distance | Fell |
+|---|---|---|---|
+| 0–2.6M (standing) | 939–957 | 0.000–0.014 m | 0% |
+| 3.9M | 2,331 | 1.285 m | 50% |
+| 5.2M | 388 | 0.124 m | 94% |
+| 9.2M | 4,280 | 2.667 m | 0% |
+| **30.2M (best)** | **4,563** | **3.264 m** | **0%** |
+| 52.4M | 4,674 | 2.951 m | 0% |
+| 130M (final) | 2,644 | 1.062 m | 0% |
+
+Scored on the 32 episodes:
+
+| Policy (same 32 episodes) | Distance (20 s) | Speed | Fell | Load | Rhythm |
+|---|---|---|---|---|---|
+| CPG gait, 2.25 Hz | 0.830 m | 0.041 m/s | 0% | 0.39 | 2.25 Hz |
+| ARS, 5 seeds | 1.85 ± 0.22 m | 0.093 m/s | 0% | 0.89 | ~6.3 Hz |
+| ARS, gentle reward | 2.194 m | 0.110 m/s | 0% | 0.85 | ~6.3 Hz |
+| **PPO v2, best checkpoint (30.2M)** | **3.265 ± 0.012 m** | **0.163 m/s** | **0%** | **0.62** | 4.55 Hz |
+| PPO v2, final (130M) | 1.038 ± 0.173 m | 0.052 m/s | 0% | 0.55 | 5.3 Hz |
+
+- **PPO walks for the first time, and its best checkpoint is the best policy so far:** 3.27 m,
+  3.9× the CPG and 1.5× gentle ARS, no falls, with lower servo load than ARS (0.62 vs 0.85–0.89)
+  and a slower rhythm (4.55 Hz vs 6.3 Hz). The video (`results/ppo_v2_best.mp4`) shows the hand
+  upright on its fingertips with quick short steps, like ARS.
+- **It went through the same early dip** as runs 3–4 (walking at 3.9M, falling at 5.2M) but
+  recovered this time, and stayed at 0% falls from 7.9M steps on.
+- **After about 34M steps the distance slowly fell while the reward kept rising until about
+  52M.** The best checkpoint walks at 0.163 m/s, above the 0.1 m/s where the progress reward
+  stops counting (2 × the command), so going faster earns nothing; PPO instead traded speed for
+  smaller penalties. After 52M both fell. Saving the best checkpoint was what kept the 3.27 m
+  policy; for a rerun, 30–40M steps is enough.
+- **Like ARS, it doesn't survive the real-hand proxy** (section 10): 0.001 m for both the best and
+  final checkpoints, load 0.04. Its commands span only about 18° (gentle ARS 21°), which the
+  8–15° slack and the speed limit swallow. To aim at the real hand, PPO needs C2's settings
+  (realistic servos and randomization), where run `D1` still collapsed.
+- One seed only, so this is one sample of PPO's training noise, not a mean.
+- Files: `results/ppo_v2.json`, `_params.pkl` (final), `_best_params.pkl`,
+  `results/ppo_v2_best.json` (settings, for `evaluate_sim2real.py`), `results/ppo_v2_best.mp4`,
+  `results/ppo_v2.mp4`; video script `src/view_ppo.py`.
 
 ## 10. Sim-to-real (`notebook/ablation_sim2real.ipynb`, `src/evaluate_sim2real.py`)
 

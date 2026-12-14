@@ -1,0 +1,54 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 100000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 100,
+  "action_scale": 0.25,
+  "w_posture": 1.0,
+  "seed": 0,
+  "out": "/home/irzam/dev/college/ml/fp/results",
+  "name": "ppo_v2",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "note": "best checkpoint (ppo_v2_best_params.pkl) of ppo_v2; settings copied for evaluate_sim2real.py",
+ "best": {
+  "step": 30146560,
+  "mean": {
+   "distance": 3.2652573585510254,
+   "speed": 0.16326287388801575,
+   "fell": 0.0,
+   "palm_contact": 0.0,
+   "load": 0.6188383102416992,
+   "seconds": 20.0
+  },
+  "std": {
+   "distance": 0.012050800025463104,
+   "speed": 0.0006025406182743609,
+   "fell": 0.0,
+   "palm_contact": 0.0,
+   "load": 0.0014180090511217713,
+   "seconds": 0.0
+  }
+ }
+}
