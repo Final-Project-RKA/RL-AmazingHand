@@ -33,6 +33,14 @@ CONDITIONS = {
     "proxy": {"mass": (0.343, 0.343), "backlash": (0.14, 0.26), "delay": (2, 2),
               "slew": (0.18, 0.18), "kp": (3.0, 3.0)},
 }
+# HandEnv v3 (2026-12-14): the proxy as the real hand starts and senses it (10 steps standing at
+# home first, a table slicker than the model's 1.2, the joint angle read at the servo shaft
+# before the slack), and a harder one at the top of the slack range with a weaker supply.
+PROXY_V3 = {**CONDITIONS["proxy"], "settle_steps": 10, "friction": (0.7, 0.7),
+            "sensor_shaft": True}
+CONDITIONS["proxy_v3"] = PROXY_V3
+CONDITIONS["proxy_hard"] = {**PROXY_V3, "backlash": (0.26, 0.31), "delay": (3, 3),
+                            "kp": (2.5, 2.5), "force": (0.7, 0.7), "friction": (0.5, 0.5)}
 FINGERS = ("index", "middle", "ring", "thumb")
 
 
@@ -71,15 +79,17 @@ def load(name: str):
 
 
 def ideal_kwargs(settings: dict) -> dict:
-    """What the policy needs from the env (clock, action scale), nothing else."""
+    """What the policy needs from the env (clock, action scale, which joint angle it reads),
+    nothing else."""
     kw = env_kwargs(settings)
-    return {"clock_hz": kw["clock_hz"], "action_scale": kw["action_scale"]}
+    return {"clock_hz": kw["clock_hz"], "action_scale": kw["action_scale"],
+            "sensor_shaft": kw["sensor_shaft"]}
 
 
 def evaluate(name: str, condition: dict, episodes: int = EPISODES) -> dict:
     """Per-episode scores and per-step records of one run in one condition."""
     settings, policy, params = load(name)
-    env = HandEnv(**ideal_kwargs(settings), **condition)
+    env = HandEnv(**{**ideal_kwargs(settings), **condition})
     params = jax.tree.map(lambda x: x[:episodes], params)
 
     def one(p, key):
@@ -131,7 +141,7 @@ def main() -> None:
         for cond, kw in CONDITIONS.items():
             s = evaluate(name, kw)["scores"]
             table[name][cond] = summary(s)
-            print(f"{name:12s} {cond:5s}: {s['distance'].mean():.3f} ± {s['distance'].std():.3f} m, "
+            print(f"{name:12s} {cond:10s}: {s['distance'].mean():.3f} ± {s['distance'].std():.3f} m, "
                   f"fell {s['fell'].mean():.0%}, load {s['load'].mean():.2f}, "
                   f"clear p95 {[round(float(s[f'clear_p95_{f}'].mean()), 1) for f in FINGERS]} mm, "
                   f"cmd ptp {s['cmd_ptp'].mean():.1f} deg, {np.median(s['freq']):.2f} Hz",

@@ -23,7 +23,7 @@ import mujoco
 import numpy as np
 from mujoco import mjx
 
-from scene import HAND_JOINT, HOME_KEY, MJX_WORLD_PATH
+from scene import HAND_BODY, HAND_JOINT, HOME_KEY, MJX_WORLD_PATH
 
 CONTROL_DT = 0.02  # policy step, seconds (50 Hz)
 EPISODE_STEPS = 1000  # 20 s
@@ -61,6 +61,8 @@ CLEAR_CAP = 0.015  # m; no extra pay above this
 SWING_SPEED = 0.01  # m/s forward tip speed that counts as a swing
 CONTACT_GAP = 0.002  # m; a tip this close to the floor counts as touching it
 MAX_DELAY = 3  # policy steps of action delay the env can simulate
+# Forward lean (IMU-frame gravity x) where w_pitch starts to cost; standing is about 0.34-0.39.
+PITCH_MARGIN = 0.45
 
 
 @jax.tree_util.register_dataclass
@@ -96,7 +98,10 @@ class HandEnv:
                  mass: tuple[float, float] | None = None,
                  kp: tuple[float, float] | None = None,
                  jpos_noise: float = 0.0, imu_noise: float = 0.0,
-                 w_posture: float = 0.0) -> None:
+                 w_posture: float = 0.0, settle_steps: int = 0,
+                 friction: tuple[float, float] | None = None, com_shift: float = 0.0,
+                 w_pitch: float = 0.0, force: tuple[float, float] | None = None,
+                 sensor_shaft: bool = False) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -116,7 +121,19 @@ class HandEnv:
         mass: total hand mass (kg), by scaling every body's mass and inertia.
         kp: servo position gain (N.m/rad), the same for all 8 servos.
         jpos_noise, imu_noise: uniform observation noise on joint angles (rad) and on the
-        IMU's gravity, gyro and accelerometer readings."""
+        IMU's gravity, gyro and accelerometer readings.
+
+        Real-hand additions (HandEnv v3, 2026-12-14), defaults off:
+        settle_steps: policy steps the hand stands at home after reset, before step 0, so the
+        first observation is a resting hand (~1 g) instead of the landing impact (~3.5 g),
+        as on the real hand, which holds home for 10 steps before the policy starts.
+        friction: sliding friction of every contact, drawn per episode. MuJoCo takes the
+        larger of the two geoms' values, so the floor alone can't lower it (tips are 1.2).
+        com_shift: palm centre-of-mass offset range (m), biased forward like the real hand.
+        w_pitch: penalty on forward lean past PITCH_MARGIN (linear, so it bites early).
+        force: servo torque limit as a fraction of the model's 0.18 N.m (supply sag, wear).
+        sensor_shaft: observe the servo shaft angle (the real potentiometer, before the
+        linkage slack) instead of the finger joint angle."""
         self.command_range = command_range
         self.clock_hz = clock_hz
         # Reward knobs; the defaults reproduce every run before 2026-12-10. Raising them gives a
@@ -133,6 +150,8 @@ class HandEnv:
         # w_posture: penalty on the squared joint offset from home, so drifting into a braced
         # pose costs reward (ppo_v2.py). The default reproduces the earlier runs.
         self.w_posture = w_posture
+        self.settle_steps, self.friction, self.com_shift = settle_steps, friction, com_shift
+        self.w_pitch, self.force, self.sensor_shaft = w_pitch, force, sensor_shaft
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -145,6 +164,7 @@ class HandEnv:
         self.imu_site = model.site("imu").id
         self.tip_sites = np.array([model.site(n).id for n in TIP_SITES])
         self.total_mass = float(model.body_mass.sum())
+        self.palm_body = model.body(HAND_BODY).id
 
         # MJX keeps a fixed-size contact list, so the palm-floor rows are known up front.
         pair = {model.geom("lantai").id, model.geom("palm_col").id}
@@ -186,27 +206,48 @@ class HandEnv:
         ctrl = self.home_ctrl + jax.random.uniform(
             k_ctrl, (self.action_size,), minval=-CTRL_NOISE, maxval=CTRL_NOISE)
         data = self.home.replace(qvel=qvel, ctrl=jnp.clip(ctrl, self.ctrl_low, self.ctrl_high))
-        data = mjx.forward(self.mx, data)
+        dr = self._draw_dr(k_dr)
+        if self.settle_steps:
+            # The reset noise goes in first, so the settle absorbs it and step 0 is at rest.
+            mx = self._model(dr)
+            data = jax.lax.fori_loop(0, self.settle_steps * self.substeps,
+                                     lambda _, d: mjx.step(mx, d), data)
+        else:
+            data = mjx.forward(self.mx, data)
         command = jax.random.uniform(k_cmd, (), minval=self.command_range[0],
                                      maxval=self.command_range[1])
         action = jnp.zeros(self.action_size)
         return State(data=data,
-                     obs=self._obs(data, action, command, jnp.zeros((), jnp.int32), k_obs),
+                     obs=self._obs(data, action, command, jnp.zeros((), jnp.int32), k_obs,
+                                   jnp.zeros(self.action_size)),
                      reward=jnp.zeros(()),
                      done=jnp.zeros((), bool), step=jnp.zeros((), jnp.int32),
                      last_action=action, command=command,
                      metrics={k: jnp.zeros(()) for k in METRICS}, key=key,
                      actions=jnp.zeros((MAX_DELAY + 1, self.action_size)), servo=data.ctrl,
-                     dr=self._draw_dr(k_dr))
+                     dr=dr)
 
     def _draw_dr(self, key: jax.Array) -> dict[str, jax.Array]:
         k = jax.random.split(key, 5)
         u = lambda i, r, shape=(): jax.random.uniform(k[i], shape, minval=r[0], maxval=r[1])
-        return {"delay": jax.random.randint(k[0], (), self.delay[0], self.delay[1] + 1),
-                "slew": u(1, self.slew) if self.slew else jnp.asarray(jnp.inf),
-                "backlash": u(2, self.backlash, (self.action_size,)),
-                "mass_scale": u(3, self.mass) / self.total_mass if self.mass else jnp.ones(()),
-                "kp": u(4, self.kp) if self.kp else jnp.asarray(self.model.actuator_gainprm[0, 0])}
+        dr = {"delay": jax.random.randint(k[0], (), self.delay[0], self.delay[1] + 1),
+              "slew": u(1, self.slew) if self.slew else jnp.asarray(jnp.inf),
+              "backlash": u(2, self.backlash, (self.action_size,)),
+              "mass_scale": u(3, self.mass) / self.total_mass if self.mass else jnp.ones(()),
+              "kp": u(4, self.kp) if self.kp else jnp.asarray(self.model.actuator_gainprm[0, 0])}
+        # v3 draws use their own stream, so the draws above match runs before v3.
+        k3 = jax.random.split(jax.random.fold_in(key, 3), 3)
+        if self.friction:
+            dr["friction"] = jax.random.uniform(k3[0], (), minval=self.friction[0],
+                                                maxval=self.friction[1])
+        if self.com_shift:
+            c = self.com_shift  # forward (+x) up to 1.25 c, back 0.6 c; sideways and up +-0.5/0.8 c
+            dr["com_shift"] = jax.random.uniform(k3[1], (3,), minval=jnp.array([-0.6, -0.5, -0.8]) * c,
+                                                 maxval=jnp.array([1.25, 0.5, 0.8]) * c)
+        if self.force:
+            dr["force"] = jax.random.uniform(k3[2], (self.action_size,), minval=self.force[0],
+                                             maxval=self.force[1])
+        return dr
 
     def _model(self, dr: dict[str, jax.Array]) -> mjx.Model:
         """The MJX model with this episode's mass and servo gain."""
@@ -217,6 +258,12 @@ class HandEnv:
         if self.kp:
             mx = mx.replace(actuator_gainprm=mx.actuator_gainprm.at[:, 0].set(dr["kp"]),
                             actuator_biasprm=mx.actuator_biasprm.at[:, 1].set(-dr["kp"]))
+        if self.friction:
+            mx = mx.replace(geom_friction=mx.geom_friction.at[:, 0].set(dr["friction"]))
+        if self.com_shift:
+            mx = mx.replace(body_ipos=mx.body_ipos.at[self.palm_body].add(dr["com_shift"]))
+        if self.force:
+            mx = mx.replace(actuator_forcerange=mx.actuator_forcerange * dr["force"][:, None])
         return mx
 
     def step(self, state: State, action: jax.Array) -> State:
@@ -240,6 +287,7 @@ class HandEnv:
         load = s[self.s_frc] / self.force_limit
         moved = jnp.dot(s[self.s_palm_pos][:2] - state.data.sensordata[self.s_palm_pos][:2], FORWARD)
         palm_contact = jnp.any(data._impl.contact.dist[self.palm_contacts] < 0)
+        lean = -data.site_xmat[self.imu_site][2, 0]  # gravity x in IMU axes: forward lean
 
         fell = (palm_z < MIN_PALM_HEIGHT) | (up_z < MIN_UPRIGHT)
         diverged = ~jnp.all(jnp.isfinite(data.qpos))
@@ -262,7 +310,8 @@ class HandEnv:
                   - W_PALM * palm_contact
                   + self.w_clearance * swing_clear
                   - self.w_drag * drag
-                  - self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2))
+                  - self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2)
+                  - self.w_pitch * jnp.maximum(lean - PITCH_MARGIN, 0.0))
         reward = jnp.where(diverged, 0.0, reward)
 
         metrics = {"distance": jnp.where(diverged, 0.0, moved),
@@ -272,16 +321,18 @@ class HandEnv:
         metrics = {k: jnp.nan_to_num(v) for k, v in metrics.items()}
 
         key, k_obs = jax.random.split(state.key)
-        obs = jnp.nan_to_num(self._obs(data, action, state.command, step, k_obs))
+        obs = jnp.nan_to_num(self._obs(data, action, state.command, step, k_obs, servo - ctrl))
         return State(data=data, obs=obs, reward=reward, done=done, step=step,
                      last_action=action, command=state.command, metrics=metrics,
                      key=key, actions=actions, servo=servo, dr=dr)
 
     def _obs(self, data: mjx.Data, action: jax.Array, command: jax.Array,
-             step: jax.Array, key: jax.Array) -> jax.Array:
+             step: jax.Array, key: jax.Array, slack: jax.Array) -> jax.Array:
         """What the real hand can sense (IMU, servo angles and speeds), the last action and
         the speed command. Gravity is in the IMU frame, as an IMU's orientation filter
-        gives it; the world-frame up axis would leak the heading."""
+        gives it; the world-frame up axis would leak the heading. slack is servo - ctrl, the
+        linkage slack taken up: with sensor_shaft the joint angle reads the shaft (finger +
+        slack), which also shows a stalled servo, as the real potentiometer does."""
         s = data.sensordata
         gravity = -data.site_xmat[self.imu_site][2]  # world -z in IMU axes
         clock = []
@@ -292,7 +343,7 @@ class HandEnv:
         imu = jnp.concatenate([gravity, s[self.s_gyro], s[self.s_acc] / 9.81])
         if self.imu_noise:
             imu += jax.random.uniform(k_imu, (9,), minval=-self.imu_noise, maxval=self.imu_noise)
-        jpos = s[self.s_jpos] - self.home_ctrl
+        jpos = s[self.s_jpos] - self.home_ctrl + (slack if self.sensor_shaft else 0.0)
         if self.jpos_noise:
             jpos += jax.random.uniform(k_jpos, jpos.shape, minval=-self.jpos_noise,
                                        maxval=self.jpos_noise)

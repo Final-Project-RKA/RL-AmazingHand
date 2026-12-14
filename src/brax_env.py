@@ -37,6 +37,17 @@ def add_env_args(ap) -> None:
     ap.add_argument("--kp", type=float, **pair, help="servo position gain")
     ap.add_argument("--jpos-noise", type=float, default=0.0, help="joint angle noise, rad")
     ap.add_argument("--imu-noise", type=float, default=0.0, help="IMU reading noise")
+    ap.add_argument("--w-posture", type=float, default=0.0,
+                    help="penalty on squared joint offset from the standing pose")
+    ap.add_argument("--settle-steps", type=int, default=0,
+                    help="policy steps standing at home after reset, before step 0")
+    ap.add_argument("--friction", type=float, **pair, help="sliding friction of every contact")
+    ap.add_argument("--com-shift", type=float, default=0.0, help="palm centre-of-mass offset, m")
+    ap.add_argument("--w-pitch", type=float, default=0.0, help="penalty on forward lean")
+    ap.add_argument("--force", type=float, **pair,
+                    help="servo torque limit, fraction of the model's")
+    ap.add_argument("--sensor-shaft", action="store_true",
+                    help="observe the servo shaft angle (before the slack), as the real hand")
 
 
 def env_kwargs(settings: dict) -> dict:
@@ -48,8 +59,12 @@ def env_kwargs(settings: dict) -> dict:
           "action_scale": settings.get("action_scale", ACTION_SCALE),
           "w_clearance": settings.get("w_clearance", 0.0), "w_drag": settings.get("w_drag", 0.0),
           "jpos_noise": settings.get("jpos_noise", 0.0),
-          "imu_noise": settings.get("imu_noise", 0.0)}
-    for k in ("delay", "slew", "backlash", "mass", "kp"):
+          "imu_noise": settings.get("imu_noise", 0.0),
+          "w_posture": settings.get("w_posture", 0.0),
+          "settle_steps": settings.get("settle_steps", 0),
+          "com_shift": settings.get("com_shift", 0.0), "w_pitch": settings.get("w_pitch", 0.0),
+          "sensor_shaft": settings.get("sensor_shaft", False)}
+    for k in ("delay", "slew", "backlash", "mass", "kp", "friction", "force"):
         if settings.get(k) is not None:
             kw[k] = tuple(settings[k])
     return kw
