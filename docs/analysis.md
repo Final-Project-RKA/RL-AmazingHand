@@ -456,6 +456,15 @@ Brax's PPO: policy MLP 4 × 128 (swish), value MLP 5 × 256, tanh-squashed Gauss
 γ 0.97, observation normalization, gradient clip 1.0. Settings follow Brax's quadruped
 (Barkour) example, with far fewer envs (MJX on this GPU peaks near 3,400 steps/s).
 
+**Correction (2026-12-14): the `--noise` setting never did anything.** `ppo.py` and `ppo_v2.py`
+pass it to Brax as `init_noise_std`, but Brax 0.14.2's default policy (`tanh_normal`) is a plain
+MLP that outputs its own noise level (softplus of a network output, plus 0.001), and
+`init_noise_std` is only used by the `normal` distribution. Found by Ryu's run analysis and
+checked in `brax/training/networks.py`. Every PPO run here, `ppo_v2`, the ablation's D1 and the v3
+runs explored with the noise the network produced, about 0.7 at the start whatever the flag said.
+So the only real difference between runs 1 and 2 below is the entropy bonus (0.01 → 0.001); the
+text and table labels below are corrected accordingly.
+
 ### First run (20M steps, 110 min): failed
 
 | Steps | Eval reward (20 s) | Distance | Fell |
@@ -471,15 +480,18 @@ Scored on the 32 episodes: **−0.327 ± 0.229 m**, no falls, servo load 0.89. T
 never got back above standing still and swung up and down; the final deterministic policy
 shuffles backward.
 
-Likely cause: exploration noise. The policy starts with action noise std 1.0, the whole ±0.5
-rad servo range, and the entropy bonus keeps it high. Random jitter that large shakes the hand
+Likely cause: exploration noise. The policy starts with action noise of about 0.7 (written at
+the time as std 1.0, the `--noise` default, which turned out to be ignored), most of the ±0.5 rad
+servo range, and the entropy bonus keeps it high. Random jitter that large shakes the hand
 and costs a lot of action-rate penalty, so the small progress signal is buried, and the mean
 policy learned under it doesn't walk. ARS explores in parameter space with small
-perturbations and never faces this. Next try: initial noise std 0.3 and entropy 0.001.
+perturbations and never faces this. Next try: initial noise std 0.3 (no effect, see the
+correction above) and entropy 0.001.
 
-### Second run: lower exploration noise (20M steps, 111 min): also failed
+### Second run: lower entropy bonus (20M steps, 111 min): also failed
 
-Initial action noise std 0.3 and entropy 0.001, otherwise the same.
+Entropy 0.001 (was 0.01), otherwise the same. The run also set `--noise 0.3`, which had no
+effect.
 
 | Steps | Eval reward (20 s) | Distance | Fell |
 |---|---|---|---|
@@ -496,12 +508,13 @@ What both PPO policies do (deterministic, one episode):
 | Policy | Reward / step | Rhythm | Mean \|action\| | Mean \|Δaction\| per step |
 |---|---|---|---|---|
 | ARS (for comparison) | — | 6.3 Hz | 0.27 | 0.24 |
-| PPO, noise 1.0 | 0.17 | 3.75 Hz | 0.40 | 0.19 |
-| PPO, noise 0.3 | 0.80 | 4.7 Hz | 0.37 | 0.21 |
+| PPO run 1 (entropy 0.01) | 0.17 | 3.75 Hz | 0.40 | 0.19 |
+| PPO run 2 (entropy 0.001) | 0.80 | 4.7 Hz | 0.37 | 0.21 |
 
 Both learned to oscillate the fingers, but around a shifted posture (constant offsets up to
 0.47 of the action range on some servos), and the oscillation doesn't push the hand forward.
-Lower noise helped stability, not progress. Not yet known whether the cause is the small
+The lower entropy bonus helped stability, not progress (one run each, so this may also be
+training randomness). Not yet known whether the cause is the small
 batch (512 envs, where Brax's examples use 2,048–8,192), the short horizon (γ 0.97 is about
 0.7 s), or the reward balance.
 
@@ -512,7 +525,7 @@ faster, but they give PPO the bigger batches Brax's examples use, at no cost.
 
 ### Third run: 2,048 envs, bigger batches, γ 0.99 (20M steps, 111 min): also failed
 
-512 × 32 samples per update round (4× run 2), discount 0.99, noise 0.3, entropy 0.001.
+512 × 32 samples per update round (4× run 2), discount 0.99, entropy 0.001 (`--noise 0.3`, no effect).
 
 | Steps | Eval reward (20 s) | Distance | Fell |
 |---|---|---|---|
@@ -567,8 +580,8 @@ servos and randomization) collapsed the same way, to standing almost still (0.02
 
 ### `ppo_v2`: smaller action range and posture penalty (130M steps, 11.9 h): walks
 
-`src/ppo_v2.py`: run 4's settings (2,048 envs, lr 1e-4 with adaptive KL, γ 0.99, noise 0.3,
-entropy 0.001) with two changes aimed at the braced posture runs 1–4 fell into: an action of 1
+`src/ppo_v2.py`: run 4's settings (2,048 envs, lr 1e-4 with adaptive KL, γ 0.99,
+entropy 0.001; its `--noise 0.3` had no effect) with two changes aimed at the braced posture runs 1–4 fell into: an action of 1
 moves a servo 0.25 rad (was 0.5), and a penalty of 1.0 × the squared joint offset from `home`
 (`w_posture`). Brax rounded 100M steps up to 130M; eval every 1.3M steps.
 
