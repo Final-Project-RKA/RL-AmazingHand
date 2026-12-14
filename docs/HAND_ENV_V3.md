@@ -14,7 +14,7 @@
 | Aspek | `HandEnv v1` (Baseline Awal) | `HandEnv v2` (Ablasi `C2`/`D1` & `ppo_v2`) | **`HandEnv v3` (Real-Ready Walking)** |
 | :--- | :--- | :--- | :--- |
 | **Kondisi awal `reset()`** | Langsung `mjx.forward` (`acc_z = +3.48 g` di step 0) | Sama (`acc_z = +3.48 g` di step 0) | **Opsi `settle_steps=10`** (`0.2 s` diam → `acc_z ≈ +0.92..+1.0 g`, cocok dengan `deploy_rl.py`) |
-| **Aktuator & DR** | Ideal (`kp=6`, `delay=0`, `backlash=0`, `mass=0.40 kg`) | `delay`, `slew`, `backlash`, `mass`, `kp`, `jpos_noise`, `imu_noise` | **+ `friction` lantai** (`0.50–1.05`) & **`com_shift` telapak** (meniru COM & meja nyata) |
+| **Aktuator & DR** | Ideal (`kp=6`, `delay=0`, `backlash=0`, `mass=0.40 kg`) | `delay`, `slew`, `backlash`, `mass`, `kp`, `jpos_noise`, `imu_noise` (diundi sekali per env paralel, §3.7) | **+ `friction` lantai & ujung jari** (`0.50–1.05`, §3.3) & **`com_shift` telapak**; DR diundi ulang per episode (§3.7) |
 | **Reward stabilitas** | Progress + alive + upright − action_rate − torque − palm | + `w_clearance`, `w_drag`, `w_posture` | **+ `w_pitch`** (penalti condong depan berlebih saat `grav_x > 0.45`) & default v3 tanpa cheat `w_clearance` |
 | **Koneksi ke `ppo_v2.py`** | Tidak ada `ppo_v2` | `ppo_v2.py` hanya terima `action_scale` & `w_posture` (env ideal) | **`add_env_args(ap)` penuh** di `brax_env.py`, dipakai bersama oleh `ars.py` dan `ppo_v2.py` |
 | **Kontrak Observasi ESP32-S3** | 34-dim (`clock=None`) | 34-dim atau 36-dim (`clock_hz`) | **Tetap 36-dim (`clock_hz=2.0`) — firmware ESP32-S3 tidak perlu diubah** |
@@ -75,6 +75,7 @@ class HandEnv:
 
 Tambahkan juga lookup ID geom & body di `__init__` (sudah terverifikasi di [world_mjx.xml](file:///home/hilal/robooooot/FPPP_ML/RL-AmazingHand/RL-Assets-2026/world_mjx.xml)):
 - `self.floor_geom = model.geom("lantai").id` *(ID = `0`, `geom_friction[0] = [1.0, 0.005, 0.0001]`)*
+- `self.contact_geoms`: lantai + 8 geom ujung jari yang menyentuh lantai, yaitu `{index,middle,ring,thumb}_distal_col` dan `{index,middle,ring,thumb}_tip_pad` *(semuanya `friction="1.2 ..."` di [amazing_hand_mjx.xml](../RL-Assets-2026/amazing_hand_mjx.xml) baris 173–174, 252–253, 331–332, 410–411)*. Lihat §3.3 untuk alasannya.
 - `self.palm_body = model.body(HAND_BODY).id` *(import `HAND_BODY = "r_wrist_interface"` dari [scene.py](file:///home/hilal/robooooot/FPPP_ML/RL-AmazingHand/src/scene.py); ID = `1`, `body_mass[1] = 0.312 kg`, `body_ipos[1] = [-0.022, -0.007, 0.054]`)*
 
 Ringkasan parameter baru:
@@ -82,7 +83,7 @@ Ringkasan parameter baru:
 | Parameter | Tipe & Default | Rekomendasi **v3** | Masalah Real-Hand yang Diatasi |
 | :--- | :--- | :---: | :--- |
 | `settle_steps` | `int = 0` | **`10`** (`0.2 s`) | Menghilangkan artefak impak kontak `acc_z = +3.48 g` pada `step 0` agar identik dengan `hold 10 step` di `deploy_rl.py`. |
-| `friction` | `tuple[float, float] \| None = None` | **`(0.50, 1.05)`** | Gesekan meja nyata lebih licin daripada `1.0` tetap di `world_mjx.xml`. |
+| `friction` | `tuple[float, float] \| None = None` | **`(0.50, 1.05)`** | Gesekan meja nyata belum diukur dan berbeda antar-permukaan; nilai di simulasi tetap `1.2` (lihat §3.3). Diterapkan ke lantai **dan** geom ujung jari. |
 | `com_shift` | `float = 0.0` (meter) | **`0.012`** (`±1.2 cm`) | Distribusi massa nyata (`0.343 kg`, tinggi `12.3 cm`, `grav.x ≈ +0.35..+0.39`) lebih condong ke depan dibanding XML. |
 | `w_pitch` | `float = 0.0` | **`0.5`** | Menghukum condong ke depan berlebih (`grav_x > 0.45`) agar policy tidak menarik 3 jari depan mundur serentak seperti `abl_D1`. |
 
@@ -102,8 +103,9 @@ Dari pengukuran langsung sensor [world_mjx.xml](file:///home/hilal/robooooot/FPP
 #### Mekanisme `reset()` pada `HandEnv v3`
 1. Sample `dr = self._draw_dr(k_dr)` **sebelum** settle agar proses penenangan memakai `mx = self._model(dr)` (massa, `kp`, gesekan, dan `com_shift` episode tersebut).
 2. Jika `self.settle_steps > 0`:
-   - Inisialisasi `data = self.home.replace(ctrl=self.home_ctrl)` lalu jalankan `jax.lax.fori_loop(0, self.settle_steps * self.substeps, lambda _, d: mjx.step(mx, d), data)`.
-   - Baru tambahkan gangguan kecil `ROOT_VEL_NOISE` dan `CTRL_NOISE` (opsional lebih kecil, mis. `0.03 rad`) sesudah settle, lalu `data = mjx.forward(mx, data)` untuk memperbarui `sensordata`? **Catatan penting MJX:** hindari memanggil `mjx.forward` setelah `qpos` diubah paksa agar tidak menciptakan impak baru — cukup ubah `ctrl` & `qvel` kecil *sebelum* 1 substep terakhir (atau 1 policy step terakhir) sehingga `acc` tetap wajar di sekitar `~1 g`!
+   - Tambahkan gangguan kecil `ROOT_VEL_NOISE` (ke `qvel`) dan `CTRL_NOISE` (ke `ctrl`) **sebelum** settle, seperti jalur lama, lalu jalankan `jax.lax.fori_loop(0, self.settle_steps * self.substeps, lambda _, d: mjx.step(mx, d), data)`. Gangguan itu ikut diredam selama 0,2 s.
+   - **Jangan** memanggil `mjx.forward` lagi sesudah settle dan jangan mengubah `qpos` sesudahnya. `sensordata` dari `mjx.step` terakhir sudah terisi, dan dibaca dengan konvensi yang sama seperti di `step()`. (Draf awal menyarankan menambah gangguan sesudah settle lalu `mjx.forward`, sekaligus melarangnya; versi ini memilih satu jalur.)
+   - Terukur di `main` saat ini (`HandEnv()`, `PRNGKey(0)`): `acc_z = 3,52 g` di step 0 dan `0,93 g` sesudah 10 step aksi nol, sejalan dengan tabel di atas.
 3. Set `servo = data.ctrl`, `actions = jnp.zeros((MAX_DELAY + 1, self.action_size))`, `step = 0`, lalu hitung `obs = self._obs(data, action, command, step, k_obs)`.
 4. Jika `self.settle_steps == 0`, jalankan persis jalur lama agar hasil evaluasi `v1`/`v2` tetap 100% reproduksibel.
 
@@ -128,7 +130,7 @@ def _draw_dr(self, key: jax.Array) -> dict[str, jax.Array]:
         "backlash": u(2, self.backlash, (self.action_size,)),
         "mass_scale": u(3, self.mass) / self.total_mass if self.mass else jnp.ones(()),
         "kp": u(4, self.kp) if self.kp else jnp.asarray(self.model.actuator_gainprm[0, 0]),
-        "friction": u(5, self.friction) if self.friction else jnp.asarray(self.model.geom_friction[self.floor_geom, 0]),
+        "friction": u(5, self.friction) if self.friction else jnp.asarray(1.0),  # dipakai hanya bila self.friction
         "com_shift": com_delta,
     }
 ```
@@ -145,11 +147,19 @@ def _model(self, dr: dict[str, jax.Array]) -> mjx.Model:
         mx = mx.replace(actuator_gainprm=mx.actuator_gainprm.at[:, 0].set(dr["kp"]),
                         actuator_biasprm=mx.actuator_biasprm.at[:, 1].set(-dr["kp"]))
     if self.friction:
-        mx = mx.replace(geom_friction=mx.geom_friction.at[self.floor_geom, 0].set(dr["friction"]))
+        # Lantai DAN geom ujung jari diberi nilai yang sama (lihat "Kenapa gesekan harus di kedua sisi")
+        mx = mx.replace(geom_friction=mx.geom_friction.at[self.contact_geoms, 0].set(dr["friction"]))
     if self.com_shift > 0.0:
         mx = mx.replace(body_ipos=mx.body_ipos.at[self.palm_body].add(dr["com_shift"]))
     return mx
 ```
+
+**Kenapa gesekan harus di kedua sisi (perbaikan dari draf awal):**
+- Untuk setiap kontak, MuJoCo/MJX memakai **nilai gesekan terbesar** dari dua geom yang bersentuhan (`fricmix` default = `max`; MJX di MuJoCo 4.0.1 tidak punya opsi `fricmix` lain, hanya `priority`).
+- Geom ujung jari bernilai `1.2` (baris 173–174, 252–253, 331–332, 410–411 di `amazing_hand_mjx.xml`), sedangkan draf awal hanya mengacak lantai di `0.50–1.05`. Hasilnya `max(0.50..1.05, 1.2) = 1.2` di **setiap** episode: randomisasi gesekan tidak berpengaruh sama sekali, tanpa error.
+- Perbaikan: beri nilai acak yang sama ke lantai dan ke 8 geom ujung jari (`self.contact_geoms`), sehingga `max(f, f) = f`. Aman karena geom tangan tidak saling bertumbukan (`contype=1`, `conaffinity=2` di tangan; `contype=2`, `conaffinity=1` di lantai), jadi yang terpengaruh hanya kontak tangan–lantai. Geom telapak (`palm_col`) ikut boleh dimasukkan; kontaknya sudah dihukum `W_PALM`.
+- Alternatif yang **tidak** dipakai: `priority="1"` pada lantai juga membuat gesekan lantai yang menang, tetapi sekaligus mengganti `solref`/`solimp` kontak dengan milik lantai (ujung jari memakai `solref="0.004"`), sehingga kekakuan kontak berubah dibanding v2.
+- Mengapa gesekan tetap diacak walau di dunia nyata tidak berubah selama berjalan: nilainya **tidak diketahui** (meja belum diukur, permukaan demo bisa lain, ujung jari cetak 3D aus). Randomisasi melatih kebijakan agar berhasil di nilai mana pun dalam rentang itu.
 
 **Kenapa ini krusial:**
 - Mengubah `mass_scale` saja secara seragam tidak menggeser pusat massa relatif terhadap telapak, sedangkan di robot nyata bobot 3D-print + kabel + GY-521 + posisi tumpuan jari membuat sudut condong berdiri berbeda (`grav.x ≈ +0.35..+0.39` vs `+0.342` di XML).
@@ -215,6 +225,20 @@ Rantai aktuator di `step()` tetap mempertahankan struktur `v2` yang sudah cocok 
 | `33` | `1` | `command / 0.05` (`1.0`) | `command_speed / 0.05` (`1.0`) | Guard `safe_std` aktif di `deploy_rl.py` |
 | `34..35` | `2` | `[sin(2π·f·t), cos(2π·f·t)]` | `[sin(2π·f·t), cos(2π·f·t)]` (`f = 2.0 Hz`) | **Wajib aktif pada v3** (`t` mulai 0 tepat sesudah 10 step hold) |
 
+### 3.7 Randomisasi per episode saat training (perbaikan dari draf awal)
+
+**Masalah (sudah ada di v2, termasuk `abl_C2` dan `abl_D1`):** saat episode selesai, `AutoResetWrapper` Brax tidak memanggil `HandEnv.reset()`. Ia mengembalikan salinan *state* awal env tersebut (`state.info["first_pipeline_state"]`), dan salinan itu menyimpan `dr` (delay, slew, backlash, massa, *kp*, gesekan, `com_shift`) **dan** `key` derau observasi. Akibatnya:
+- Setiap salinan dari 2.048 env paralel mengundi robot acak **satu kali** untuk seluruh training, bukan sekali per episode.
+- Run 35M langkah dengan episode latih 10 s (500 langkah) ≈ 70.000 episode, tetapi hanya **2.048 robot berbeda**, masing-masing dipakai ulang ±34 kali. Derau observasi pun berulang persis per salinan.
+- Ini tetap bervariasi (C2 berhasil dengannya), tetapi bukan randomisasi per episode seperti yang tertulis di docstring `HandEnv`.
+
+**Perbaikan (di `BraxHandEnv`, [src/brax_env.py](../src/brax_env.py)):**
+- Simpan kunci acak di `state.info["dr_key"]` saat `reset()`. `AutoResetWrapper` hanya mengembalikan `pipeline_state` dan `obs`; `info` tidak ikut dikembalikan, jadi kunci ini terus maju antar-episode.
+- Di awal `step()`, bila `pipeline_state.step == 0` (episode baru saja dimulai ulang): undi `dr` baru dan `key` derau baru dari `dr_key`, tulis ke `pipeline_state`, lalu majukan `dr_key`. Dengan `jnp.where`/`jax.tree.map` per env, biayanya hanya mengundi beberapa angka.
+- Pose awal tidak di-*settle* ulang: tangan mulai dari pose yang di-*settle* dengan robot sebelumnya, sehingga ±0,2 s pertama sedikit tidak cocok dengan massa/*kp* baru. Ini dapat diterima (pose berdiri, dan 2.048 env tetap mencakup seluruh rentang).
+- Alternatif yang **tidak** dipakai: memanggil `HandEnv.reset()` penuh saat `done`. Karena JAX menghitung kedua cabang `where` untuk setiap env di setiap langkah, *settle* 100 `mjx.step` akan berjalan setiap langkah kontrol (±11× lebih lambat).
+- Evaluasi (`evaluate.py`, `evaluate_sim2real.py`) tidak terpengaruh: setiap episode evaluasi sudah memanggil `reset()` dengan kunci sendiri.
+
 ---
 
 ## 4. Integrasi ke `brax_env.py`, `ppo_v2.py`, `ars.py`, & `evaluate_sim2real.py`
@@ -227,6 +251,7 @@ Rantai aktuator di `step()` tetap mempertahankan struktur `v2` yang sudah cocok 
      - `--com-shift` (`type=float, default=0.0`)
      - `--w-pitch` (`type=float, default=0.0`)
    - Tambahkan pemetaan kelima key tersebut di `env_kwargs(settings)` (menggunakan `.get(..., default)` agar file `.json` lama tetap terbaca tanpa error).
+   - Undi ulang `dr` per episode di `BraxHandEnv` (§3.7), di balik opsi `--redraw-dr` (default mati) agar run v2 tetap dapat direproduksi.
 2. **[src/ppo_v2.py](file:///home/hilal/robooooot/FPPP_ML/RL-AmazingHand/src/ppo_v2.py):**
    - Panggil `add_env_args(ap)` (hapus duplikasi `--action-scale` dan `--w-posture` lokal; set defaultnya via `ap.set_defaults(action_scale=0.25, w_posture=1.0)` jika ingin mempertahankan default `ppo_v2`).
    - Bangun environment lewat `kw = env_kwargs(vars(args))` dan `env = BraxHandEnv(**kw)`.
@@ -241,7 +266,7 @@ Rantai aktuator di `step()` tetap mempertahankan struktur `v2` yang sudah cocok 
 Jalankan pengecekan cepat ini di CPU/GPU sebelum memulai run panjang (`15M`–`35M` steps):
 
 1. **Backward Compatibility:**
-   - `HandEnv()` tanpa argumen baru harus menghasilkan dimensi observasi `34`, `total_mass = 0.4005 kg`, dan nilai `step 0` yang sama persis dengan commit `618480c`.
+   - `HandEnv()` tanpa argumen baru harus menghasilkan dimensi observasi `34`, `total_mass = 0.4005 kg`, dan nilai `step 0` yang sama persis dengan `main` sebelum v3 (commit `1f7feed`; `618480c` di draf awal tidak ada di repo tim).
 2. **Verifikasi `settle_steps=10`:**
    - Pada `env = HandEnv(clock_hz=2.0, settle_steps=10, mass=(0.343, 0.343), kp=(3.0, 3.0), friction=(0.7, 0.7), com_shift=0.012)`:
      - Cek `obs[6:9]` (`acc/g`) pada `reset()` → **`obs[8]` wajib berada di rentang `[0.85, 1.15]`** (bukan `~3.48`!).
@@ -251,5 +276,9 @@ Jalankan pengecekan cepat ini di CPU/GPU sebelum memulai run panjang (`15M`–`3
 4. **Smoke Test Trainer (`--quick`):**
    - `python3 src/ars.py --quick --clock 2.0 --settle-steps 10 --w-posture 0.4 --w-pitch 0.5 --friction 0.5 1.05 --com-shift 0.012`
    - `python3 src/ppo_v2.py --quick --clock 2.0 --action-scale 0.55 --settle-steps 10 --w-posture 0.8 --w-pitch 0.5 --friction 0.5 1.05 --com-shift 0.012`
-5. **Paritas Deploy Python:**
+5. **Gesekan benar-benar berpengaruh (§3.3):**
+   - Dengan `friction=(0.5, 0.5)` lalu `(1.05, 1.05)`, cek `mx.geom_friction[self.contact_geoms, 0]` bernilai sama dengan undian, dan dorong tangan ke samping (`qvel` awal) di keduanya: jarak geser di 0,5 harus lebih besar. Bila jaraknya sama, gesekan ujung jari `1.2` masih menang.
+6. **Robot berganti per episode (§3.7):**
+   - Latih `--quick` dengan `--redraw-dr`, catat `dr["delay"]` dan `dr["mass_scale"]` beberapa env di awal 3 episode berturut-turut: nilainya harus berubah. Tanpa `--redraw-dr` nilainya tetap (perilaku v2).
+7. **Paritas Deploy Python:**
    - Jalankan `python3 FIRMWARE_ML/scripts/test_deploy_protocol.py` untuk memastikan loader `ArsPolicy`, `PpoPolicy`, dan `build_obs()` tetap 100% sinkron.

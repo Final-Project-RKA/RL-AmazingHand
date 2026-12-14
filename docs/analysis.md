@@ -6,10 +6,11 @@ and the sim-to-real ablation (section 10), which a teammate ran on an RTX PRO 60
 2026-12-13.
 
 **Headline (2026-12-14):** in simulation ARS walks 2.2× as far as the hand-tuned gait and PPO v2's
-best checkpoint 3.9× (3.27 m, section 9), but on the real hand neither CPG nor ARS moved, and PPO
-v2 stalls in the real-hand proxy too. A simulated copy of the real hand (servo slack, delay, speed limit, lower
-mass) reproduces that failure, and only an ARS policy trained with those effects randomized walks
-in it (section 10).
+best checkpoint 3.9× (3.27 m, section 9). On the real hand no learned policy walked (ARS, including
+the ablation's C2, and PPO), mainly because of slack in the cheap finger ball joints; only the CPG
+walks, far slower than in sim (a few steps now and then). A simulated copy of the real hand
+(section 10) reproduced the failures of gentle ARS, but it rated C2 as walking (0.39 m), so it is
+still too optimistic. `HandEnv v3` (`docs/HAND_ENV_V3.md`) is the next attempt.
 
 ## 1. The problem
 
@@ -613,7 +614,8 @@ Scored on the 32 episodes:
 
 ## 10. Sim-to-real (`notebook/ablation_sim2real.ipynb`, `src/evaluate_sim2real.py`)
 
-**Neither the CPG nor gentle ARS moved on the real hand** (ESP32-S3 at 50 Hz). Measurements of
+**On the real hand (ESP32-S3 at 50 Hz) gentle ARS didn't move and the CPG barely did** (the team's
+first report said neither moved; a later test found the CPG walks, very slowly, see below). Measurements of
 the real hand found five gaps from the simulator:
 
 | | Simulator | Real hand | Modelled in `HandEnv` as |
@@ -669,7 +671,29 @@ itself a model (backlash on the joint target, joint sensor read after the slack)
 mass, delay, speed and kp lie inside C2's training ranges, which favours it; C2's 6 Hz rhythm
 with 66° of command range needs about 4 rad/s, near the servos' measured lower limit.
 
-**Next for the real hand:** deploy C2 (`results/abl_C2_params.npz`, 36 observations with the 2 Hz
+**Real-hand test of the ablation (reported by the team, 2026-12-14):** none of the ARS or PPO
+policies walked on the real hand, the ablation models (C2 included) as well as gentle ARS. The
+main cause the team found is the cheap ball joints in the finger linkages: their slack absorbs
+the servo motion before it reaches the fingertip. No per-model numbers or logs are in the repo
+yet.
+
+**The CPG does walk on the real hand, but much slower than in sim:** a few steps now and then,
+far from 0.83 m in 20 s. Its commands are larger and slower (about 24° peak to peak at 2.25 Hz,
+section 6) than gentle ARS's (about 21° at 6.3 Hz, mostly small fast corrections), so more of
+each stroke survives the slack. The proxy gave the CPG 0.03 ± 0.17 m, with a large spread across
+episodes, which fits "occasionally steps".
+
+- **The proxy was too optimistic.** C2 walked 0.39 m in it but not on the real hand, so passing
+  the proxy is not enough evidence to deploy. Likely gaps: the real slack is larger or behaves
+  differently from the modelled dead band (the proxy uses 8–15°, measured at the fingertip as
+  "over 15°"), and the simulated joint sensor reads after the slack while the real potentiometer
+  reads before it.
+- **Next attempt:** `HandEnv v3` (`docs/HAND_ENV_V3.md`, Hilal): settled reset, floor friction and
+  centre-of-mass randomization, a forward-tilt penalty, action scale 0.55. The hardware fix
+  (tighter linkage) would help every method, since gentle ARS still walks in sim at up to
+  4–8° of slack.
+
+**Earlier plan, before the real-hand test:** deploy C2 (`results/abl_C2_params.npz`, 36 observations with the 2 Hz
 clock, action scale 0.9) for 3 × 15 s while logging servo temperature and command–position lag;
 tighten the linkage, since gentle ARS still walks at up to 4–8° of slack; fix the lift reward and
 rerun A2/B1.
@@ -685,4 +709,5 @@ rerun A2/B1.
   speed limit, delay and slack in the sim (C2) gave a gait at load 0.25 that walks in the proxy.
   Still open: C2 on the real hand, more training seeds for C2, a lower force limit, and a penalty
   for walking faster than the command instead of only clipping the reward.
-- **Does C2 transfer?** The proxy is a model; only the bench test can tell.
+- **Does C2 transfer?** No (section 10): nothing walked on the real hand, mainly because of
+  ball-joint slack. Open: how to model that slack so the proxy predicts the bench.
