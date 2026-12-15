@@ -6,10 +6,11 @@ and the sim-to-real ablation (section 10), which a teammate ran on an RTX PRO 60
 2026-12-13.
 
 **Headline (2026-12-14):** in simulation ARS walks 2.2× as far as the hand-tuned gait and PPO v2's
-best checkpoint 3.9× (3.27 m, section 9), but on the real hand neither CPG nor ARS moved, and PPO
-v2 stalls in the real-hand proxy too. A simulated copy of the real hand (servo slack, delay, speed limit, lower
-mass) reproduces that failure, and only an ARS policy trained with those effects randomized walks
-in it (section 10).
+best checkpoint 3.9× (3.27 m, section 9). On the real hand no learned policy walked (ARS, including
+the ablation's C2, and PPO), mainly because of slack in the cheap finger ball joints; only the CPG
+walks, far slower than in sim (a few steps now and then). A simulated copy of the real hand
+(section 10) reproduced the failures of gentle ARS, but it rated C2 as walking (0.39 m), so it is
+still too optimistic. `HandEnv v3` (`docs/HAND_ENV_V3.md`) is the next attempt.
 
 ## 1. The problem
 
@@ -455,6 +456,15 @@ Brax's PPO: policy MLP 4 × 128 (swish), value MLP 5 × 256, tanh-squashed Gauss
 γ 0.97, observation normalization, gradient clip 1.0. Settings follow Brax's quadruped
 (Barkour) example, with far fewer envs (MJX on this GPU peaks near 3,400 steps/s).
 
+**Correction (2026-12-14): the `--noise` setting never did anything.** `ppo.py` and `ppo_v2.py`
+pass it to Brax as `init_noise_std`, but Brax 0.14.2's default policy (`tanh_normal`) is a plain
+MLP that outputs its own noise level (softplus of a network output, plus 0.001), and
+`init_noise_std` is only used by the `normal` distribution. Found by Ryu's run analysis and
+checked in `brax/training/networks.py`. Every PPO run here, `ppo_v2`, the ablation's D1 and the v3
+runs explored with the noise the network produced, about 0.7 at the start whatever the flag said.
+So the only real difference between runs 1 and 2 below is the entropy bonus (0.01 → 0.001); the
+text and table labels below are corrected accordingly.
+
 ### First run (20M steps, 110 min): failed
 
 | Steps | Eval reward (20 s) | Distance | Fell |
@@ -470,15 +480,18 @@ Scored on the 32 episodes: **−0.327 ± 0.229 m**, no falls, servo load 0.89. T
 never got back above standing still and swung up and down; the final deterministic policy
 shuffles backward.
 
-Likely cause: exploration noise. The policy starts with action noise std 1.0, the whole ±0.5
-rad servo range, and the entropy bonus keeps it high. Random jitter that large shakes the hand
+Likely cause: exploration noise. The policy starts with action noise of about 0.7 (written at
+the time as std 1.0, the `--noise` default, which turned out to be ignored), most of the ±0.5 rad
+servo range, and the entropy bonus keeps it high. Random jitter that large shakes the hand
 and costs a lot of action-rate penalty, so the small progress signal is buried, and the mean
 policy learned under it doesn't walk. ARS explores in parameter space with small
-perturbations and never faces this. Next try: initial noise std 0.3 and entropy 0.001.
+perturbations and never faces this. Next try: initial noise std 0.3 (no effect, see the
+correction above) and entropy 0.001.
 
-### Second run: lower exploration noise (20M steps, 111 min): also failed
+### Second run: lower entropy bonus (20M steps, 111 min): also failed
 
-Initial action noise std 0.3 and entropy 0.001, otherwise the same.
+Entropy 0.001 (was 0.01), otherwise the same. The run also set `--noise 0.3`, which had no
+effect.
 
 | Steps | Eval reward (20 s) | Distance | Fell |
 |---|---|---|---|
@@ -495,12 +508,13 @@ What both PPO policies do (deterministic, one episode):
 | Policy | Reward / step | Rhythm | Mean \|action\| | Mean \|Δaction\| per step |
 |---|---|---|---|---|
 | ARS (for comparison) | — | 6.3 Hz | 0.27 | 0.24 |
-| PPO, noise 1.0 | 0.17 | 3.75 Hz | 0.40 | 0.19 |
-| PPO, noise 0.3 | 0.80 | 4.7 Hz | 0.37 | 0.21 |
+| PPO run 1 (entropy 0.01) | 0.17 | 3.75 Hz | 0.40 | 0.19 |
+| PPO run 2 (entropy 0.001) | 0.80 | 4.7 Hz | 0.37 | 0.21 |
 
 Both learned to oscillate the fingers, but around a shifted posture (constant offsets up to
 0.47 of the action range on some servos), and the oscillation doesn't push the hand forward.
-Lower noise helped stability, not progress. Not yet known whether the cause is the small
+The lower entropy bonus helped stability, not progress (one run each, so this may also be
+training randomness). Not yet known whether the cause is the small
 batch (512 envs, where Brax's examples use 2,048–8,192), the short horizon (γ 0.97 is about
 0.7 s), or the reward balance.
 
@@ -511,7 +525,7 @@ faster, but they give PPO the bigger batches Brax's examples use, at no cost.
 
 ### Third run: 2,048 envs, bigger batches, γ 0.99 (20M steps, 111 min): also failed
 
-512 × 32 samples per update round (4× run 2), discount 0.99, noise 0.3, entropy 0.001.
+512 × 32 samples per update round (4× run 2), discount 0.99, entropy 0.001 (`--noise 0.3`, no effect).
 
 | Steps | Eval reward (20 s) | Distance | Fell |
 |---|---|---|---|
@@ -566,8 +580,8 @@ servos and randomization) collapsed the same way, to standing almost still (0.02
 
 ### `ppo_v2`: smaller action range and posture penalty (130M steps, 11.9 h): walks
 
-`src/ppo_v2.py`: run 4's settings (2,048 envs, lr 1e-4 with adaptive KL, γ 0.99, noise 0.3,
-entropy 0.001) with two changes aimed at the braced posture runs 1–4 fell into: an action of 1
+`src/ppo_v2.py`: run 4's settings (2,048 envs, lr 1e-4 with adaptive KL, γ 0.99,
+entropy 0.001; its `--noise 0.3` had no effect) with two changes aimed at the braced posture runs 1–4 fell into: an action of 1
 moves a servo 0.25 rad (was 0.5), and a penalty of 1.0 × the squared joint offset from `home`
 (`w_posture`). Brax rounded 100M steps up to 130M; eval every 1.3M steps.
 
@@ -613,7 +627,8 @@ Scored on the 32 episodes:
 
 ## 10. Sim-to-real (`notebook/ablation_sim2real.ipynb`, `src/evaluate_sim2real.py`)
 
-**Neither the CPG nor gentle ARS moved on the real hand** (ESP32-S3 at 50 Hz). Measurements of
+**On the real hand (ESP32-S3 at 50 Hz) gentle ARS didn't move and the CPG barely did** (the team's
+first report said neither moved; a later test found the CPG walks, very slowly, see below). Measurements of
 the real hand found five gaps from the simulator:
 
 | | Simulator | Real hand | Modelled in `HandEnv` as |
@@ -669,7 +684,29 @@ itself a model (backlash on the joint target, joint sensor read after the slack)
 mass, delay, speed and kp lie inside C2's training ranges, which favours it; C2's 6 Hz rhythm
 with 66° of command range needs about 4 rad/s, near the servos' measured lower limit.
 
-**Next for the real hand:** deploy C2 (`results/abl_C2_params.npz`, 36 observations with the 2 Hz
+**Real-hand test of the ablation (reported by the team, 2026-12-14):** none of the ARS or PPO
+policies walked on the real hand, the ablation models (C2 included) as well as gentle ARS. The
+main cause the team found is the cheap ball joints in the finger linkages: their slack absorbs
+the servo motion before it reaches the fingertip. No per-model numbers or logs are in the repo
+yet.
+
+**The CPG does walk on the real hand, but much slower than in sim:** a few steps now and then,
+far from 0.83 m in 20 s. Its commands are larger and slower (about 24° peak to peak at 2.25 Hz,
+section 6) than gentle ARS's (about 21° at 6.3 Hz, mostly small fast corrections), so more of
+each stroke survives the slack. The proxy gave the CPG 0.03 ± 0.17 m, with a large spread across
+episodes, which fits "occasionally steps".
+
+- **The proxy was too optimistic.** C2 walked 0.39 m in it but not on the real hand, so passing
+  the proxy is not enough evidence to deploy. Likely gaps: the real slack is larger or behaves
+  differently from the modelled dead band (the proxy uses 8–15°, measured at the fingertip as
+  "over 15°"), and the simulated joint sensor reads after the slack while the real potentiometer
+  reads before it.
+- **Next attempt:** `HandEnv v3` (`docs/HAND_ENV_V3.md`, Hilal): settled reset, floor friction and
+  centre-of-mass randomization, a forward-tilt penalty, action scale 0.55. The hardware fix
+  (tighter linkage) would help every method, since gentle ARS still walks in sim at up to
+  4–8° of slack.
+
+**Earlier plan, before the real-hand test:** deploy C2 (`results/abl_C2_params.npz`, 36 observations with the 2 Hz
 clock, action scale 0.9) for 3 × 15 s while logging servo temperature and command–position lag;
 tighten the linkage, since gentle ARS still walks at up to 4–8° of slack; fix the lift reward and
 rerun A2/B1.
@@ -685,4 +722,5 @@ rerun A2/B1.
   speed limit, delay and slack in the sim (C2) gave a gait at load 0.25 that walks in the proxy.
   Still open: C2 on the real hand, more training seeds for C2, a lower force limit, and a penalty
   for walking faster than the command instead of only clipping the reward.
-- **Does C2 transfer?** The proxy is a model; only the bench test can tell.
+- **Does C2 transfer?** No (section 10): nothing walked on the real hand, mainly because of
+  ball-joint slack. Open: how to model that slack so the proxy predicts the bench.
