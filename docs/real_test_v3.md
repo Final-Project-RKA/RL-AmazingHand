@@ -28,7 +28,23 @@ per candidate, the same 32 episodes for every candidate. Two conditions matter f
 
 ## 1. Candidates, in test order
 
-RANK_TABLE
+Ranking by worst-case score = min over proxy_v3 and proxy_hard of (distance − fall fraction), 32 episodes each.
+
+| # | Candidate | File | Score [m] | proxy_v3 [m] | proxy_hard [m] | Falls % (v3/hard) | Start `action_scale` |
+|---|---|---|---|---|---|---|---|
+| 1 | open-loop table of robust s2 | `results/ppo_v3/v3_robust_s2_best_ol_table.npy` (see note) | 1.327 | 1.358 | 1.350 | 3/0 | 0.45 |
+| 2 | `v3_speed_robust_best` (closed loop) | `results/ppo_v3/v3_speed_robust_best_params.pkl` | 1.058 | 1.613 | 1.058 | 0/0 | 0.45 (variants `_as045`, `_as050`) |
+| 3 | `v3_robust_s2_best` (closed loop) | `results/ppo_v3/v3_robust_s2_best_params.pkl` | 0.803 | 1.149 | 0.803 | 3/0 | 0.50 (`_as050`: 1.57 m in proxy_v3) |
+| 4 | `v3_robust_s1_last` | `results/ppo_v3/v3_robust_s1_last_params.pkl` | 0.800 | 1.049 | 0.800 | 3/0 | 0.50 |
+| 5 | `v3_robust_s0_best` | `results/ppo_v3/v3_robust_s0_best_params.pkl` | 0.772 | 0.985 | 0.772 | 3/0 | 0.50 (1.52 m in proxy_v3) |
+
+Open-loop tables of robust s0 (1.203) and speed_robust (1.187) also beat every closed-loop policy on this score.
+
+**Note on the open-loop tables.** They were generated on the GPU machine
+(`ppo_analysis.save_gait_table`, 128 episodes in proxy_v3), but that session ended before they were copied
+here. Regenerate them with `pa.save_gait_table("ppo_v3/v3_robust_s2_best", es.CONDITIONS["proxy_v3"], 128)`
+(a few minutes on a GPU), which writes `v3_robust_s2_best_ol_table.npy` and `v3_robust_s2_best_ol.json`. Until
+then, start with candidate 2.
 
 ## 2. Running a candidate with `deploy_rl.py`
 
@@ -235,4 +251,5 @@ Counts: 14.9M and 18.2M observations.
 
 ## Appendix B: open-loop tables (target − `HOME_CTRL`, degrees)
 
-TABLES
+The open-loop tables are not in this folder yet (see the note in section 1). After regenerating them, print
+`np.degrees(table * action_scale)` to get the 25 × 8 servo offsets in degrees.
