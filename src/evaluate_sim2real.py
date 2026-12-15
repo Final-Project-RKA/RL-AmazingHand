@@ -89,7 +89,8 @@ def ideal_kwargs(settings: dict) -> dict:
     nothing else."""
     kw = env_kwargs(settings)
     return {"clock_hz": kw["clock_hz"], "action_scale": kw["action_scale"],
-            "sensor_shaft": kw["sensor_shaft"], "vel_from_angle": kw["vel_from_angle"]}
+            "sensor_shaft": kw["sensor_shaft"], "vel_from_angle": kw["vel_from_angle"],
+            "cpg_prior": kw["cpg_prior"]}
 
 
 def kind(name: str, settings: dict):

@@ -105,7 +105,8 @@ class HandEnv:
                  w_posture: float = 0.0, settle_steps: int = 0,
                  friction: tuple[float, float] | None = None, com_shift: float = 0.0,
                  w_pitch: float = 0.0, force: tuple[float, float] | None = None,
-                 sensor_shaft: bool = False, vel_from_angle: bool = False) -> None:
+                 sensor_shaft: bool = False, vel_from_angle: bool = False,
+                 cpg_prior: dict | None = None) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -140,7 +141,11 @@ class HandEnv:
         linkage slack) instead of the finger joint angle.
         vel_from_angle: joint speeds as the change in the joint angle reading since the last
         step (with its noise), smoothed by deploy_rl.py's EMA (VEL_EMA), as the real hand
-        computes them, instead of the joint's own."""
+        computes them, instead of the joint's own.
+
+        cpg_prior: a cpg.py gait (pattern, freq, stroke, duty, side, bias) whose command is
+        added to the policy's action every step, so the policy learns corrections on top of
+        a walking gait (a residual policy; ARS's zero start is then exactly the gait)."""
         self.command_range = command_range
         self.clock_hz = clock_hz
         # Reward knobs; the defaults reproduce every run before 2026-12-10. Raising them gives a
@@ -160,6 +165,11 @@ class HandEnv:
         self.settle_steps, self.friction, self.com_shift = settle_steps, friction, com_shift
         self.w_pitch, self.force, self.sensor_shaft = w_pitch, force, sensor_shaft
         self.vel_from_angle = vel_from_angle
+        self.cpg_prior = cpg_prior
+        if cpg_prior:
+            import cpg  # here, not at the top: cpg imports this module
+            self._prior_params = {k: v[0] for k, v in cpg.to_params([cpg_prior]).items()}
+            self._prior_at = cpg.policy_at
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -277,10 +287,16 @@ class HandEnv:
 
     def step(self, state: State, action: jax.Array) -> State:
         action = jnp.clip(action, -1.0, 1.0)
+        command = action
+        if self.cpg_prior:
+            # cpg.policy_at gives actions for ACTION_SCALE; rescale to this env's action scale.
+            p = self._prior_params
+            prior = self._prior_at(p, p["freq"] * state.step * CONTROL_DT) * ACTION_SCALE
+            command = jnp.clip(action + prior / self.action_scale, -1.0, 1.0)
         # Actuator chain: delay, then the servo's speed limit, then backlash in the linkage.
         # With the defaults each stage passes the target through unchanged.
         dr = state.dr
-        actions = jnp.concatenate([action[None], state.actions[:-1]])
+        actions = jnp.concatenate([command[None], state.actions[:-1]])
         target = jnp.clip(self.home_ctrl + self.action_scale * actions[dr["delay"]],
                           self.ctrl_low, self.ctrl_high)
         servo = state.servo + jnp.clip(target - state.servo, -dr["slew"], dr["slew"])

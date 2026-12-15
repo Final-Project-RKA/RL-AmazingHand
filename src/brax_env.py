@@ -9,6 +9,8 @@ termination, so learners with a value function (PPO's critic) bootstrap through 
 done means the hand fell or the sim diverged.
 """
 
+import json
+
 import jax.numpy as jnp
 from brax.envs.base import Env, State
 
@@ -46,6 +48,10 @@ def add_env_args(ap) -> None:
     ap.add_argument("--w-pitch", type=float, default=0.0, help="penalty on forward lean")
     ap.add_argument("--force", type=float, **pair,
                     help="servo torque limit, fraction of the model's")
+    ap.add_argument("--cpg-prior", type=json.loads, default=None,
+                    help='cpg.py gait added under the policy, as JSON, e.g. \'{"pattern": '
+                         '"pairs", "freq": 2.0, "stroke": 0.2, "duty": 0.75, "side": [0, 0], '
+                         '"bias": -0.1}\'')
     ap.add_argument("--sensor-shaft", action="store_true",
                     help="observe the servo shaft angle (before the slack), as the real hand")
     ap.add_argument("--vel-from-angle", action="store_true",
@@ -66,7 +72,8 @@ def env_kwargs(settings: dict) -> dict:
           "settle_steps": settings.get("settle_steps", 0),
           "com_shift": settings.get("com_shift", 0.0), "w_pitch": settings.get("w_pitch", 0.0),
           "sensor_shaft": settings.get("sensor_shaft", False),
-          "vel_from_angle": settings.get("vel_from_angle", False)}
+          "vel_from_angle": settings.get("vel_from_angle", False),
+          "cpg_prior": settings.get("cpg_prior")}
     for k in ("delay", "slew", "backlash", "mass", "kp", "friction", "force"):
         if settings.get(k) is not None:
             kw[k] = tuple(settings[k])

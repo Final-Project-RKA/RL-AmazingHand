@@ -1,0 +1,210 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 15000000.0,
+  "directions": 128,
+  "top": 64,
+  "episode": 500,
+  "step_size": 0.02,
+  "noise": 0.03,
+  "reward_shift": 0.0,
+  "evals": 15,
+  "clock": 2.0,
+  "progress_cap": 6.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.55,
+  "w_clearance": 0.0,
+  "w_drag": 0.0,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.1,
+   0.23
+  ],
+  "backlash": [
+   0.1,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.2,
+  "settle_steps": 10,
+  "friction": [
+   0.4,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "cpg_prior": {
+   "pattern": "pairs",
+   "freq": 2.0,
+   "stroke": 0.2,
+   "duty": 0.75,
+   "side": [
+    0.0,
+    0.0
+   ],
+   "bias": 0.0
+  },
+  "sensor_shaft": true,
+  "vel_from_angle": true,
+  "seed": 0,
+  "name": "ars_v3_robust_s0"
+ },
+ "train_seconds": 5726.0,
+ "scores": {
+  "mean": {
+   "distance": 0.819305419921875,
+   "speed": 0.0474911630153656,
+   "fell": 0.15625,
+   "palm_contact": 0.1844736635684967,
+   "load": 0.4698803424835205,
+   "seconds": 17.561248779296875
+  },
+  "std": {
+   "distance": 0.6247345805168152,
+   "speed": 0.03213157504796982,
+   "fell": 0.36309218406677246,
+   "palm_contact": 0.3183067739009857,
+   "load": 0.07836496084928513,
+   "seconds": 5.731503009796143
+  }
+ },
+ "curve": [
+  {
+   "step": 1084198,
+   "seconds": 546.7,
+   "reward": 598.74609375,
+   "distance": 0.06919073313474655,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 2063071,
+   "seconds": 937.2,
+   "reward": 777.1408081054688,
+   "distance": 0.160878524184227,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 3085273,
+   "seconds": 1327.6,
+   "reward": 858.89599609375,
+   "distance": 0.2035842090845108,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 4005588,
+   "seconds": 1677.1,
+   "reward": 970.583984375,
+   "distance": 0.26263850927352905,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 5039257,
+   "seconds": 2066.7,
+   "reward": 1063.978515625,
+   "distance": 0.314814954996109,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 6092185,
+   "seconds": 2455.4,
+   "reward": 1025.5748291015625,
+   "distance": 0.3162813186645508,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 7007293,
+   "seconds": 2802.3,
+   "reward": 1337.613525390625,
+   "distance": 0.4658359885215759,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 8037711,
+   "seconds": 3189.1,
+   "reward": 1492.8763427734375,
+   "distance": 0.547653079032898,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 9084144,
+   "seconds": 3576.1,
+   "reward": 1396.38330078125,
+   "distance": 0.5058529376983643,
+   "fell": 0.03125,
+   "length": 495.0
+  },
+  {
+   "step": 10026611,
+   "seconds": 3921.6,
+   "reward": 1665.4720458984375,
+   "distance": 0.6462555527687073,
+   "fell": 0.0,
+   "length": 500.0
+  },
+  {
+   "step": 11089405,
+   "seconds": 4308.1,
+   "reward": 1710.0743408203125,
+   "distance": 0.6771566271781921,
+   "fell": 0.03125,
+   "length": 488.15625
+  },
+  {
+   "step": 12043568,
+   "seconds": 4652.6,
+   "reward": 1773.80322265625,
+   "distance": 0.7148892879486084,
+   "fell": 0.03125,
+   "length": 488.15625
+  },
+  {
+   "step": 13102274,
+   "seconds": 5037.4,
+   "reward": 1700.523681640625,
+   "distance": 0.6967170238494873,
+   "fell": 0.0625,
+   "length": 488.125
+  },
+  {
+   "step": 14056629,
+   "seconds": 5380.8,
+   "reward": 1737.07958984375,
+   "distance": 0.7091656923294067,
+   "fell": 0.0625,
+   "length": 490.59375
+  },
+  {
+   "step": 15003838,
+   "seconds": 5725.2,
+   "reward": 1556.424560546875,
+   "distance": 0.6454992294311523,
+   "fell": 0.125,
+   "length": 474.34375
+  }
+ ]
+}
