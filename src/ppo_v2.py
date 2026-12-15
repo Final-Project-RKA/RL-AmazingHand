@@ -21,7 +21,8 @@ The env flags are brax_env.add_env_args's, shared with ars.py, with ppo_v2's own
 (action scale 0.25, posture 1.0); --restore starts from a saved checkpoint (its observation
 normalizer, policy and value network), for staged training. Writes <name>.json (curve and
 scores), <name>_params.pkl (final), <name>_best_params.pkl and <name>_best.json (best by eval
-distance with no falls; the json holds the settings evaluate_sim2real.py needs).
+distance with no falls; the json holds the settings evaluate_sim2real.py needs), and
+<name>_last_params.pkl / <name>_last.json (the newest checkpoint, rewritten at every eval).
 """
 
 import argparse
@@ -67,8 +68,9 @@ def main() -> None:
                          "0.01). A fixed 3e-4 peaked at 2.3M steps, then collapsed")
     ap.add_argument("--entropy", type=float, default=1e-3)
     ap.add_argument("--noise", type=float, default=0.3,
-                    help="initial action noise std (before tanh); a first run with 1.0, the "
-                         "whole servo range, never learned to walk")
+                    help="initial action noise std (before tanh). Has no effect in Brax 0.14.2: "
+                         "its default tanh_normal policy outputs the std from the network and "
+                         "ignores init_noise_std (found 2026-12-14); kept so old settings load")
     ap.add_argument("--discount", type=float, default=0.99)
     ap.add_argument("--evals", type=int, default=20)
     add_env_args(ap)
@@ -109,7 +111,10 @@ def main() -> None:
                "fell": float(m["eval/episode_fell"]),
                "length": float(m["eval/avg_episode_length"]),
                "load": float(m["eval/episode_load"]) / max(float(m["eval/avg_episode_length"]), 1),
-               "palm": float(m["eval/episode_palm_contact"]) / max(float(m["eval/avg_episode_length"]), 1)}
+               "palm": float(m["eval/episode_palm_contact"]) / max(float(m["eval/avg_episode_length"]), 1),
+               # each reward term per episode (HandEnv's r_<term> metrics), to see what drives the reward
+               **{k.removeprefix("eval/episode_"): float(v) for k, v in m.items()
+                  if k.startswith("eval/episode_r_") and not k.endswith("_std")}}
         curve.append(row)
         new_best = row["fell"] == 0 and row["distance"] > best["distance"] and "params" in latest
         if new_best:
@@ -121,6 +126,11 @@ def main() -> None:
                 (out_dir / f"{args.name}_best.json").write_text(json.dumps({
                     "settings": settings, "note": f"best checkpoint of {args.name} by eval distance",
                     "best_step": step, "best_eval": row}, indent=1))
+            if "params" in latest:  # the newest params too: a run stopped early keeps them even if it never had a no-fall eval
+                model.save_params(str(out_dir / f"{args.name}_last_params.pkl"), latest["params"])
+                (out_dir / f"{args.name}_last.json").write_text(json.dumps({
+                    "settings": settings, "note": f"newest checkpoint of {args.name}",
+                    "step": step, "eval": row}, indent=1))
             (out_dir / f"{args.name}.json").write_text(json.dumps({
                 "settings": settings, "status": "training",
                 "best_step": best.get("step"), "curve": curve}, indent=1))

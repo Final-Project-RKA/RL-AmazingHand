@@ -48,6 +48,8 @@ def add_env_args(ap) -> None:
                     help="servo torque limit, fraction of the model's")
     ap.add_argument("--sensor-shaft", action="store_true",
                     help="observe the servo shaft angle (before the slack), as the real hand")
+    ap.add_argument("--vel-from-angle", action="store_true",
+                    help="joint speeds from the change in the angle reading, as the real hand")
 
 
 def env_kwargs(settings: dict) -> dict:
@@ -63,7 +65,8 @@ def env_kwargs(settings: dict) -> dict:
           "w_posture": settings.get("w_posture", 0.0),
           "settle_steps": settings.get("settle_steps", 0),
           "com_shift": settings.get("com_shift", 0.0), "w_pitch": settings.get("w_pitch", 0.0),
-          "sensor_shaft": settings.get("sensor_shaft", False)}
+          "sensor_shaft": settings.get("sensor_shaft", False),
+          "vel_from_angle": settings.get("vel_from_angle", False)}
     for k in ("delay", "slew", "backlash", "mass", "kp", "friction", "force"):
         if settings.get(k) is not None:
             kw[k] = tuple(settings[k])

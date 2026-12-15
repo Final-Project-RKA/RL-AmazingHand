@@ -1,0 +1,161 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 30000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 20,
+  "clock": 2.5,
+  "progress_cap": 6.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.55,
+  "w_clearance": 0.0,
+  "w_drag": 0.0,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.1,
+   0.23
+  ],
+  "backlash": [
+   0.1,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.2,
+  "settle_steps": 10,
+  "friction": [
+   0.4,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "vel_from_angle": true,
+  "restore": "/marimo/RL-AmazingHand/results/ppo_v3/start_robust_s2_params.pkl",
+  "no_restore_value": false,
+  "seed": 4,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_robust_f25",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "status": "stopped at 03:07 WIB: the eval distance had stopped rising, and the GPU was needed for the evaluation notebook, at 4.9M steps",
+ "best_step": null,
+ "curve": [
+  {
+   "step": 0,
+   "seconds": 541.3,
+   "reward": 2058.556640625,
+   "distance": 0.6598225831985474,
+   "fell": 0.0625,
+   "length": 953.46875,
+   "load": 0.4120300298970044,
+   "palm": 0.045032938940054404,
+   "r_action_rate": -12.559865951538086,
+   "r_alive": 476.703125,
+   "r_clearance": 0.0,
+   "r_drag": 0.0,
+   "r_palm": -42.9375,
+   "r_pitch": -0.011375132948160172,
+   "r_posture": -19.467809677124023,
+   "r_progress": 1320.609619140625,
+   "r_torque": -97.50198364257812,
+   "r_upright": 433.7225341796875
+  },
+  {
+   "step": 1638400,
+   "seconds": 1281.8,
+   "reward": 2165.984375,
+   "distance": 0.6924412250518799,
+   "fell": 0.0625,
+   "length": 962.5625,
+   "load": 0.4396096818997143,
+   "palm": 0.00035711966755405493,
+   "r_action_rate": -13.818731307983398,
+   "r_alive": 481.25,
+   "r_clearance": 0.0,
+   "r_drag": 0.0,
+   "r_palm": -0.34375,
+   "r_pitch": -0.041241854429244995,
+   "r_posture": -20.614782333374023,
+   "r_progress": 1384.204833984375,
+   "r_torque": -109.2193603515625,
+   "r_upright": 444.5672607421875
+  },
+  {
+   "step": 3276800,
+   "seconds": 1774.2,
+   "reward": 2234.7138671875,
+   "distance": 0.7224892377853394,
+   "fell": 0.03125,
+   "length": 970.59375,
+   "load": 0.43989746581103706,
+   "palm": 0.00035416465436749413,
+   "r_action_rate": -14.0419921875,
+   "r_alive": 485.28125,
+   "r_clearance": 0.0,
+   "r_drag": 0.0,
+   "r_palm": -0.34375,
+   "r_pitch": -0.04787240922451019,
+   "r_posture": -20.947772979736328,
+   "r_progress": 1446.225341796875,
+   "r_torque": -109.50930786132812,
+   "r_upright": 448.0982666015625
+  },
+  {
+   "step": 4915200,
+   "seconds": 2257.8,
+   "reward": 1881.05517578125,
+   "distance": 0.5924225449562073,
+   "fell": 0.0625,
+   "length": 946.25,
+   "load": 0.43796109359519486,
+   "palm": 0.06611624834874505,
+   "r_action_rate": -13.592733383178711,
+   "r_alive": 473.09375,
+   "r_clearance": 0.0,
+   "r_drag": 0.0,
+   "r_palm": -62.5625,
+   "r_pitch": -0.2354487180709839,
+   "r_posture": -21.64889144897461,
+   "r_progress": 1184.446533203125,
+   "r_torque": -106.90373229980469,
+   "r_upright": 428.4580383300781
+  }
+ ]
+}

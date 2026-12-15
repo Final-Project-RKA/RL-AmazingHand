@@ -1,0 +1,88 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 40000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 25,
+  "clock": 2.0,
+  "progress_cap": 1.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.55,
+  "w_clearance": 0.0,
+  "w_drag": 0.5,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.8,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "restore": null,
+  "no_restore_value": false,
+  "seed": 1,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_scratch_s1",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "note": "best checkpoint of v3_scratch_s1 by eval distance",
+ "best_step": 15728640,
+ "best_eval": {
+  "step": 15728640,
+  "seconds": 6566.8,
+  "reward": 510.0231018066406,
+  "distance": 0.017673958092927933,
+  "fell": 0.0,
+  "length": 1000.0,
+  "load": 0.053701683044433596,
+  "palm": 0.0
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 40000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 25,
+  "clock": null,
+  "progress_cap": 1.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.25,
+  "w_clearance": 0.0,
+  "w_drag": 0.5,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.8,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "restore": "/marimo/RL-AmazingHand/results/ppo_v2_best_params.pkl",
+  "no_restore_value": false,
+  "seed": 0,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_warm25",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "status": "stopped: inherited ppo_v2 gait faded into standing still (distance ~0.003 m), at 21.6M steps",
+ "best_step": 1966080,
+ "curve": [
+  {
+   "step": 0,
+   "seconds": 256.9,
+   "reward": 850.296142578125,
+   "distance": 0.011919889599084854,
+   "fell": 0.0625,
+   "length": 949.84375,
+   "load": 0.05835792276690245,
+   "palm": 0.0003290014805066623
+  },
+  {
+   "step": 1966080,
+   "seconds": 1167.9,
+   "reward": 886.618408203125,
+   "distance": 0.043957341462373734,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.0656676025390625,
+   "palm": 0.0
+  },
+  {
+   "step": 3932160,
+   "seconds": 2027.7,
+   "reward": 949.63330078125,
+   "distance": 0.0008423452964052558,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03887111282348633,
+   "palm": 0.0
+  },
+  {
+   "step": 5898240,
+   "seconds": 2735.7,
+   "reward": 950.4321899414062,
+   "distance": 0.0011257403530180454,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03689430999755859,
+   "palm": 0.0
+  },
+  {
+   "step": 7864320,
+   "seconds": 3394.5,
+   "reward": 949.4605712890625,
+   "distance": 0.0015070554800331593,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03774199676513672,
+   "palm": 0.0
+  },
+  {
+   "step": 9830400,
+   "seconds": 4062.4,
+   "reward": 948.134033203125,
+   "distance": 0.0012789680622518063,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03714155960083008,
+   "palm": 0.0
+  },
+  {
+   "step": 11796480,
+   "seconds": 4773.2,
+   "reward": 946.8453369140625,
+   "distance": 0.0015846750466153026,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03968118286132812,
+   "palm": 0.0
+  },
+  {
+   "step": 13762560,
+   "seconds": 5352.8,
+   "reward": 946.1400146484375,
+   "distance": 0.0019239347893744707,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.039189064025878906,
+   "palm": 0.0
+  },
+  {
+   "step": 15728640,
+   "seconds": 5908.8,
+   "reward": 943.6033325195312,
+   "distance": 0.00209099892526865,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03872981643676758,
+   "palm": 0.0
+  },
+  {
+   "step": 17694720,
+   "seconds": 6500.5,
+   "reward": 939.1194458007812,
+   "distance": 0.002654887270182371,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.039179595947265625,
+   "palm": 0.0
+  },
+  {
+   "step": 19660800,
+   "seconds": 7063.3,
+   "reward": 937.611572265625,
+   "distance": 0.0031694257631897926,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.04114167022705078,
+   "palm": 0.0
+  },
+  {
+   "step": 21626880,
+   "seconds": 7649.3,
+   "reward": 936.6851806640625,
+   "distance": 0.0034736900124698877,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.041057411193847655,
+   "palm": 0.0
+  }
+ ]
+}

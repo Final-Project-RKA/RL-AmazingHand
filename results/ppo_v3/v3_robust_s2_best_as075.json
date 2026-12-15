@@ -1,0 +1,99 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 30000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 20,
+  "clock": 2.0,
+  "progress_cap": 6.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.75,
+  "w_clearance": 0.0,
+  "w_drag": 0.0,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.1,
+   0.23
+  ],
+  "backlash": [
+   0.1,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.2,
+  "settle_steps": 10,
+  "friction": [
+   0.4,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "vel_from_angle": true,
+  "restore": "/marimo/RL-AmazingHand/results/ppo_v3/start_prior2_s0_10M_params.pkl",
+  "no_restore_value": false,
+  "seed": 2,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_robust_s2",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "note": "v3_robust_s2_best with action_scale 0.75 at deploy (trained at 0.55): same parameters, every command x 1.36. Pick the scale from the hand's slack: docs/real_test_v3.md section 6.",
+ "best_step": 8192000,
+ "best_eval": {
+  "step": 8192000,
+  "seconds": 4419.4,
+  "reward": 3111.95556640625,
+  "distance": 1.1349444389343262,
+  "fell": 0.0,
+  "length": 1000.0,
+  "load": 0.3670313720703125,
+  "palm": 0.0,
+  "r_action_rate": -10.272480964660645,
+  "r_alive": 500.0,
+  "r_clearance": 0.0,
+  "r_drag": 0.0,
+  "r_palm": 0.0,
+  "r_pitch": -0.05697224661707878,
+  "r_posture": -21.918582916259766,
+  "r_progress": 2269.888427734375,
+  "r_torque": -86.7113037109375,
+  "r_upright": 461.02630615234375
+ }
+}

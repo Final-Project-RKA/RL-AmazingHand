@@ -7,13 +7,15 @@ Policies are loaded as in evaluate_sim2real.py (results file name, e.g. "abl_C2"
 which replaces the policy's training randomization.
 """
 
+import json
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 
 import evaluate_sim2real as es
 from evaluate import summarize
-from hand_env import EPISODE_STEPS, METRICS, TIP_RADIUS, HandEnv
+from hand_env import CONTROL_DT, EPISODE_STEPS, METRICS, TIP_RADIUS, HandEnv
 
 # Observation layout (HandEnv._obs); the clock is only there for policies trained with one.
 OBS_GROUPS = {"gravity": slice(0, 3), "gyro": slice(3, 6), "acc": slice(6, 9),
@@ -31,28 +33,39 @@ def make_env(name: str, condition: dict) -> tuple[HandEnv, object, object]:
     return HandEnv(**{**es.ideal_kwargs(settings), **condition}), policy, params
 
 
+_RECORDS = {}  # (policy kind, env settings, steps, shuffling?, obs_fn) -> jitted rollout, as in es.evaluate
+
+
 def record(name: str, condition: dict, episodes: int = es.EPISODES, key: int = es.EVAL_KEY,
-           steps: int = EPISODE_STEPS, shuffle: tuple[slice, np.ndarray] | None = None):
+           steps: int = EPISODE_STEPS, shuffle: tuple[slice, np.ndarray] | None = None,
+           obs_fn=None):
     """Run `episodes` episodes and keep every step. shuffle = (obs slice, bank of observations):
     the policy sees that slice taken from a random row of the bank at each step (the rest of
-    its observation and the physics are untouched), for permutation importance.
+    its observation and the physics are untouched), for permutation importance. obs_fn(obs)
+    changes what the policy sees in the same way (a sensor fault: sign, unit, offset).
 
     Returns (scores per episode, records with a leading (episode, step) shape)."""
     env, policy, params = make_env(name, condition)
     params = jax.tree.map(lambda x: x[:min(episodes, x.shape[0])], params)
     home = env.home_ctrl
-    bank = None if shuffle is None else jnp.asarray(shuffle[1])
+    # Bank (fixed 4096 rows) and slice mask are arguments, so every group and policy shares one compile.
+    bank, mask = jnp.zeros((1, env.obs_size)), jnp.zeros(env.obs_size, bool)
+    if shuffle is not None:
+        rows = np.random.default_rng(0).choice(len(shuffle[1]), 4096)
+        bank, mask = jnp.asarray(shuffle[1][rows]), mask.at[shuffle[0]].set(True)
 
-    def one(p, k):
+    def one(p, k, bank, mask):
         k_reset, k_perm = jax.random.split(k)
 
         def body(carry, _):
             st, alive, kp = carry
             kp, ks = jax.random.split(kp)
             obs = st.obs
-            if bank is not None:
+            if shuffle is not None:
                 row = bank[jax.random.randint(ks, (), 0, bank.shape[0])]
-                obs = obs.at[shuffle[0]].set(row[shuffle[0]])
+                obs = jnp.where(mask, row, obs)
+            if obs_fn is not None:
+                obs = obs_fn(obs)
             a = jnp.clip(policy(p, obs, st.step), -1.0, 1.0)
             nxt = env.step(st, a)
             s = nxt.data.sensordata
@@ -73,10 +86,14 @@ def record(name: str, condition: dict, episodes: int = es.EPISODES, key: int = e
     keys = jax.random.split(jax.random.PRNGKey(key), max(episodes, es.EPISODES))[:episodes]
     if episodes > es.EPISODES:  # params are batched over es.EPISODES; reuse them cyclically
         params = jax.tree.map(lambda x: x[np.arange(episodes) % x.shape[0]], params)
-    rec = jax.tree.map(np.asarray, jax.jit(jax.vmap(one))(params, keys))
+    settings = es.load(name)[0]
+    kw = repr(sorted({**es.ideal_kwargs(settings), **condition}.items()))
+    run = _RECORDS.setdefault((es.kind(name, settings), kw, steps, shuffle is None, obs_fn),
+                              jax.jit(jax.vmap(one, in_axes=(0, 0, None, None))))
+    rec = jax.tree.map(np.asarray, run(params, keys, bank, mask))
     # This episode's randomization draws (the reset inside one() makes the same ones).
-    rec["dr"] = jax.tree.map(np.asarray, jax.jit(jax.vmap(
-        lambda k: env.reset(jax.random.split(k)[0]).dr))(keys))
+    draws = _RECORDS.setdefault(("dr", kw), jax.jit(jax.vmap(lambda k: env.reset(jax.random.split(k)[0]).dr)))
+    rec["dr"] = jax.tree.map(np.asarray, draws(keys))
     alive = rec["alive"]
     sums = {k: (rec[k] * alive).sum(1) for k in METRICS}
     sums["steps"] = alive.sum(1)
@@ -99,3 +116,27 @@ def sensitivity(name: str, obs: np.ndarray) -> dict[str, float]:
     spread = obs.std(0)
     return {g: float((jac[:, :, sl] * spread[sl]).sum(-1).mean())
             for g, sl in groups(obs.shape[1]).items()}
+
+
+def gait_table(name: str, condition: dict, episodes: int = 128) -> np.ndarray:
+    """(period, 8): the policy's mean command at each step of its clock period, over the upright
+    steps of `episodes` episodes in `condition`. Replayed open loop it needs no sensors."""
+    settings, _, _ = es.load(name)
+    period = round(1 / (es.ideal_kwargs(settings)["clock_hz"] * CONTROL_DT))
+    _, rec = record(name, condition, episodes)
+    up = rec["alive"] > 0
+    phase = np.arange(rec["action"].shape[1]) % period
+    return np.stack([rec["action"][:, phase == k][up[:, phase == k]].mean(0)
+                     for k in range(period)])
+
+
+def save_gait_table(name: str, condition: dict, episodes: int = 128) -> str:
+    """Write <name>_ol_table.npy and <name>_ol.json (the policy's settings); returns the
+    results name "<name>_ol" that evaluate_sim2real.load plays back open loop."""
+    out = f"{name}_ol"
+    np.save(es.RESULTS / f"{out}_table.npy", gait_table(name, condition, episodes))
+    settings = json.loads((es.RESULTS / f"{name}.json").read_text())["settings"]
+    (es.RESULTS / f"{out}.json").write_text(json.dumps({
+        "settings": settings, "note": f"open-loop gait table of {name}: mean command per clock "
+        f"step over {episodes} episodes in {condition}"}, indent=1))
+    return out

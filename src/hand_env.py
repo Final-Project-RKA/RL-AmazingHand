@@ -26,6 +26,7 @@ from mujoco import mjx
 from scene import HAND_BODY, HAND_JOINT, HOME_KEY, MJX_WORLD_PATH
 
 CONTROL_DT = 0.02  # policy step, seconds (50 Hz)
+VEL_EMA = 0.4  # weight of the newest angle change in the real hand's joint-speed filter
 EPISODE_STEPS = 1000  # 20 s
 ACTION_SCALE = 0.5  # rad of servo travel for an action of 1
 FORWARD = jnp.array([1.0, 0.0])  # walking direction on the floor, world xy
@@ -85,6 +86,9 @@ class State:
 # Per-step measurements for scoring any method, independent of the reward. Sum distance
 # and palm_contact over an episode; average load; fell is 1 on the step the hand fell.
 METRICS = ("distance", "palm_contact", "load", "fell")
+# Reward terms, each also reported per step as metrics["r_<term>"] (not scores; for diagnosis).
+REWARD_TERMS = ("progress", "alive", "upright", "action_rate", "torque", "palm", "clearance",
+                "drag", "posture", "pitch")
 
 
 class HandEnv:
@@ -101,7 +105,7 @@ class HandEnv:
                  w_posture: float = 0.0, settle_steps: int = 0,
                  friction: tuple[float, float] | None = None, com_shift: float = 0.0,
                  w_pitch: float = 0.0, force: tuple[float, float] | None = None,
-                 sensor_shaft: bool = False) -> None:
+                 sensor_shaft: bool = False, vel_from_angle: bool = False) -> None:
         """command_range: speed commands (m/s) drawn uniformly at reset. The default is one
         fixed speed, so baselines without a command input are compared fairly.
 
@@ -133,7 +137,10 @@ class HandEnv:
         w_pitch: penalty on forward lean past PITCH_MARGIN (linear, so it bites early).
         force: servo torque limit as a fraction of the model's 0.18 N.m (supply sag, wear).
         sensor_shaft: observe the servo shaft angle (the real potentiometer, before the
-        linkage slack) instead of the finger joint angle."""
+        linkage slack) instead of the finger joint angle.
+        vel_from_angle: joint speeds as the change in the joint angle reading since the last
+        step (with its noise), smoothed by deploy_rl.py's EMA (VEL_EMA), as the real hand
+        computes them, instead of the joint's own."""
         self.command_range = command_range
         self.clock_hz = clock_hz
         # Reward knobs; the defaults reproduce every run before 2026-12-10. Raising them gives a
@@ -152,6 +159,7 @@ class HandEnv:
         self.w_posture = w_posture
         self.settle_steps, self.friction, self.com_shift = settle_steps, friction, com_shift
         self.w_pitch, self.force, self.sensor_shaft = w_pitch, force, sensor_shaft
+        self.vel_from_angle = vel_from_angle
         model = mujoco.MjModel.from_xml_path(str(MJX_WORLD_PATH))
         self.model = model
         self.mx = mjx.put_model(model)
@@ -223,7 +231,8 @@ class HandEnv:
                      reward=jnp.zeros(()),
                      done=jnp.zeros((), bool), step=jnp.zeros((), jnp.int32),
                      last_action=action, command=command,
-                     metrics={k: jnp.zeros(()) for k in METRICS}, key=key,
+                     metrics={k: jnp.zeros(()) for k in (*METRICS, *(f"r_{t}" for t in REWARD_TERMS))},
+                     key=key,
                      actions=jnp.zeros((MAX_DELAY + 1, self.action_size)), servo=data.ctrl,
                      dr=dr)
 
@@ -302,32 +311,37 @@ class HandEnv:
 
         cap = self.progress_cap * state.command
         progress = jnp.clip(moved / CONTROL_DT, -cap, cap) / state.command
-        reward = (W_PROGRESS * progress
-                  + W_ALIVE * ~fell
-                  + W_UPRIGHT * up_z
-                  - self.w_action_rate * jnp.sum((action - state.last_action) ** 2)
-                  - self.w_torque * jnp.sum(load ** 2)
-                  - W_PALM * palm_contact
-                  + self.w_clearance * swing_clear
-                  - self.w_drag * drag
-                  - self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2)
-                  - self.w_pitch * jnp.maximum(lean - PITCH_MARGIN, 0.0))
+        terms = {"progress": W_PROGRESS * progress,  # keys as REWARD_TERMS
+                 "alive": W_ALIVE * ~fell,
+                 "upright": W_UPRIGHT * up_z,
+                 "action_rate": -self.w_action_rate * jnp.sum((action - state.last_action) ** 2),
+                 "torque": -self.w_torque * jnp.sum(load ** 2),
+                 "palm": -W_PALM * palm_contact,
+                 "clearance": self.w_clearance * swing_clear,
+                 "drag": -self.w_drag * drag,
+                 "posture": -self.w_posture * jnp.sum((s[self.s_jpos] - self.home_ctrl) ** 2),
+                 "pitch": -self.w_pitch * jnp.maximum(lean - PITCH_MARGIN, 0.0)}
+        reward = sum(terms.values())
         reward = jnp.where(diverged, 0.0, reward)
 
         metrics = {"distance": jnp.where(diverged, 0.0, moved),
                    "palm_contact": palm_contact.astype(jnp.float32),
                    "load": jnp.mean(jnp.abs(load)),
-                   "fell": (fell | diverged).astype(jnp.float32)}
+                   "fell": (fell | diverged).astype(jnp.float32),
+                   # Each reward term's share of this step's reward, for diagnosing training.
+                   **{f"r_{k}": jnp.where(diverged, 0.0, v).astype(jnp.float32) for k, v in terms.items()}}
         metrics = {k: jnp.nan_to_num(v) for k, v in metrics.items()}
 
         key, k_obs = jax.random.split(state.key)
-        obs = jnp.nan_to_num(self._obs(data, action, state.command, step, k_obs, servo - ctrl))
+        obs = jnp.nan_to_num(self._obs(data, action, state.command, step, k_obs, servo - ctrl,
+                                       state.obs[9:17], state.obs[17:25] / 0.1))  # last readings
         return State(data=data, obs=obs, reward=reward, done=done, step=step,
                      last_action=action, command=state.command, metrics=metrics,
                      key=key, actions=actions, servo=servo, dr=dr)
 
     def _obs(self, data: mjx.Data, action: jax.Array, command: jax.Array,
-             step: jax.Array, key: jax.Array, slack: jax.Array) -> jax.Array:
+             step: jax.Array, key: jax.Array, slack: jax.Array,
+             last_jpos: jax.Array | None = None, last_jvel: jax.Array | None = None) -> jax.Array:
         """What the real hand can sense (IMU, servo angles and speeds), the last action and
         the speed command. Gravity is in the IMU frame, as an IMU's orientation filter
         gives it; the world-frame up axis would leak the heading. slack is servo - ctrl, the
@@ -347,10 +361,15 @@ class HandEnv:
         if self.jpos_noise:
             jpos += jax.random.uniform(k_jpos, jpos.shape, minval=-self.jpos_noise,
                                        maxval=self.jpos_noise)
+        jvel = s[self.s_jvel]
+        if self.vel_from_angle and last_jpos is None:  # reset: no earlier reading, speed 0
+            jvel = jnp.zeros_like(jpos)
+        elif self.vel_from_angle:  # deploy_rl.py: EMA of the reading's change, last value in obs
+            jvel = VEL_EMA * (jpos - last_jpos) / CONTROL_DT + (1 - VEL_EMA) * last_jvel
         return jnp.concatenate([
             imu,
             jpos,
-            s[self.s_jvel] * 0.1,
+            jvel * 0.1,
             action,
             command[None] / TARGET_SPEED,
             *clock,
