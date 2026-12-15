@@ -1,3 +1,6 @@
 [submodule "RL-Assets-2026"]
 	path = RL-Assets-2026
 	url = https://github.com/Final-Project-RKA/RL-Assets-2026.git
+[submodule "Firmware-AmazingHand"]
+	path = Firmware-AmazingHand
+	url = https://github.com/Final-Project-RKA/Firmware-AmazingHand.git
