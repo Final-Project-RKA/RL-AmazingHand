@@ -3,14 +3,16 @@
 Working notes on what is built so far, why it is built that way, and what the first results show.
 Numbers are from runs on an RTX 4060 Laptop (8 GB), except the Q-learning explanation (section 7)
 and the sim-to-real ablation (section 10), which a teammate ran on an RTX PRO 6000. Last updated
-2026-12-13.
+2026-12-16.
 
 **Headline (2026-12-14):** in simulation ARS walks 2.2× as far as the hand-tuned gait and PPO v2's
 best checkpoint 3.9× (3.27 m, section 9). On the real hand no learned policy walked (ARS, including
 the ablation's C2, and PPO), mainly because of slack in the cheap finger ball joints; only the CPG
 walks, far slower than in sim (a few steps now and then). A simulated copy of the real hand
 (section 10) reproduced the failures of gentle ARS, but it rated C2 as walking (0.39 m), so it is
-still too optimistic. `HandEnv v3` (`docs/HAND_ENV_V3.md`) is the next attempt.
+still too optimistic. In `HandEnv v3` (`docs/HAND_ENV_V3.md`), which models the slack, nothing
+learned from a standing start; started from the CPG gait, ARS walks about 1.65 m under 15–18° of
+slack (`proxy_hard`), twice PPO v3 (section 10, round 2). Not yet tried on the real hand.
 
 ## 1. The problem
 
@@ -710,6 +712,100 @@ episodes, which fits "occasionally steps".
 clock, action scale 0.9) for 3 × 15 s while logging servo temperature and command–position lag;
 tighten the linkage, since gentle ARS still walks at up to 4–8° of slack; fix the lift reward and
 rerun A2/B1.
+
+### `HandEnv v3`, round 1: nothing learns from a standing start (2026-12-14)
+
+Ryu implemented v3 on the `strict-env` branch (`src/hand_env.py`, `brax_env.py`, `ppo_v2.py`,
+`evaluate_sim2real.py`): settled reset, friction on every contact, centre-of-mass shift, a
+linear forward-lean penalty, servo torque randomization (`--force`), the joint angle read at
+the servo shaft before the slack (`--sensor-shaft`), and two harder test conditions
+(`proxy_v3`; `proxy_hard` with 15–18° slack, weaker servos and a slippery floor). The
+randomization is still drawn once per env, not per episode.
+
+Shared settings: `--progress-cap 1.0 --w-action-rate 0.1 --w-drag 0.5 --delay 1 3 --slew 0.15
+0.23 --backlash 0.14 0.31 --mass 0.31 0.42 --kp 2.0 6.0 --jpos-noise 0.04 --imu-noise 0.03
+--settle-steps 10 --friction 0.5 1.2 --com-shift 0.004 --w-pitch 2.0 --force 0.6 1.0
+--sensor-shaft --w-posture 0.8`, so 8–18° of slack in training.
+
+| Run | Method | Extra settings | Outcome |
+|---|---|---|---|
+| `v3_scratch_s0`, `_s1` | PPO | 2 Hz clock, action 0.55, 40M steps | Stiff fixed pose, ~0.02 m |
+| `v3_warm25` | PPO | from `ppo_v2_best`, action 0.25, no clock | Inherited gait faded to standing |
+| `v3_warm55` | PPO | as warm25, action 0.55 | 100% falls (stopped) |
+| `v3_cur1` | PPO | slack only 0–0.10, 15M steps | Dives forward, 100% falls |
+| `ars_v3_s0` | ARS | 2 Hz clock, action 0.55, 15M steps | 0.000 m, flat reward (standing) for all 15M steps |
+
+- **From a standing start, neither method finds a gait under 8–18° slack.** ARS's small trial
+  changes to its weights make commands of a few degrees, which the slack absorbs, so every
+  direction scores the same and there is no signal (its training reward stayed at 476 ± 0.3,
+  the standing score). PPO settles into a stiff pose.
+- The second ARS seed was not run; it would have repeated this.
+- **Round 2 starts from a walking gait instead.** A CPG gait still walks under the full v3
+  randomization (Ryu's search of 288 gaits: `pairs`, 2.0 Hz, stroke 0.2, duty 0.75; 0.10 m in
+  training conditions, 0.13 m in `proxy_v3`, no falls). Ryu's `ppo_prior.py` copies it into the
+  PPO network (R² 0.998) before training. For ARS the same idea is a residual policy:
+  `action = CPG gait + W × observations`, so ARS's zero start is exactly the gait
+  (`cpg_prior` option; results in round 2 below).
+- Results of `ars_v3_s0` are on the `strict-env` branch (`results/ars_v3_s0.json`), not on
+  `main`.
+
+### `HandEnv v3`, round 2: starting from the CPG gait walks (2026-12-15)
+
+Both methods now start from the CPG gait that still walks under v3 (`pairs`, 2.0 Hz, stroke 0.2,
+duty 0.75):
+
+- **PPO** (Ryu): `ppo_prior.py` behaviour-clones the gait into the policy network, then PPO
+  trains from it (`v3_robust_s*`, restored from `start_prior2_s0_8M`, 30M steps, best checkpoint
+  by eval distance).
+- **ARS** (`--cpg-prior`): residual policy, `action = CPG gait + W × observations`, W starts at
+  zero. Two seeds, 15M steps, about 95 min each. Launch script `results/ars_v3_robust.sh`.
+
+**Reward trap found first.** The first ARS residual run (`ars_v3_prior_s0`, `_s1`) used round 1's
+reward (`--w-drag 0.5 --progress-cap 1`). Both seeds learned to cancel the gait and stand still
+(0.002 m, load 0.06). Under that reward the gait itself scores below standing: its first eval was
+412 against 476 for standing, because the drag penalty costs about 510 per 10 s episode and
+progress capped at 1× earns only about 76. Lesson: check a starting gait's reward against
+standing before launching. Round 2 uses Ryu's reward instead: `--w-drag 0 --progress-cap 6
+--w-posture 0.2`, slack 0.10–0.31 rad (6–18°), friction 0.4–1.2, slew 0.10–0.23, plus
+`--vel-from-angle` (servo speed from the change in angle, as on the real hand). The other settings
+match round 1.
+
+Scored by `evaluate_sim2real.py` on 32 episodes of 20 s in each condition
+(`results/ars_v3_sim2real.json`); distance (falls):
+
+| Policy | Ideal | `proxy` | `proxy_v3` | `proxy_hard` | Command range (`proxy_hard`) |
+|---|---|---|---|---|---|
+| CPG prior alone (Ryu's search) | | | 0.13 m (0%) | | |
+| ARS residual CPG, seed 0 | 0.287 m (19%) | 0.516 m (16%) | 1.095 m (3%) | **1.660 ± 0.066 m (0%)** | 40° |
+| ARS residual CPG, seed 1 | 0.283 m (0%, palm down 73%) | 0.702 m (0%) | 1.261 m (0%) | **1.635 ± 0.062 m (0%)** | 37° |
+| PPO v3 with prior, `v3_robust_s0_best` | −0.036 m (100%) | 0.212 m (6%) | 1.001 m (0%) | 0.768 ± 0.091 m (0%) | 28° |
+| PPO v3 with prior, `v3_robust_s2_best` | −0.058 m (100%) | 0.167 m (0%) | 1.112 m (0%) | 0.800 ± 0.081 m (0%) | 28° |
+
+In ARS's own training conditions (randomized, 32 episodes): seed 0 0.82 ± 0.62 m with 16% falls,
+seed 1 1.38 ± 0.58 m with no falls. Ryu's `speed_robust_best` PPO scored 1.61 m in `proxy_v3` and
+1.06 m in `proxy_hard` with his own script; it has not been scored with this one, and has no
+`proxy` score.
+
+- **Starting from a walking gait breaks the round-1 deadlock.** Both methods learn under 6–18°
+  of slack, where from a standing start neither had any signal. ARS improves on the gait it
+  started from by roughly 10× in `proxy_v3`.
+- **ARS holds up best under the largest slack:** about 1.65 m in `proxy_hard` on both seeds with
+  no falls and no palm contact, about twice PPO v3's 0.77–0.80 m. Its commands span 37–51° peak
+  to peak in the proxy conditions (PPO 28–30°), so more of each stroke survives the slack.
+- **More slack walks farther.** All four policies go farther in `proxy_hard` (15–18°) than in
+  `proxy` (8–15°). They were trained to push through slack, so with tighter joints their large
+  strokes overshoot.
+- **Like C2, they are poor in the ideal sim:** PPO falls in every episode, ARS seed 1 drags its
+  palm 73% of the time. They depend on the slack and delay they trained with.
+- **Rhythm stays at the prior's 2 Hz** for every policy in every proxy condition. Both methods
+  tune the gait's shape and amplitude rather than finding a new rhythm, unlike ARS's own 6.3 Hz
+  in the ideal sim.
+- **Not yet tried on the real hand.** `proxy` was too optimistic for C2, so these numbers are a
+  reason to test, not evidence that they transfer.
+- Caveats: two ARS seeds and two PPO seeds; `proxy_hard`'s settings sit inside the training
+  ranges; the PPO rows are best checkpoints chosen on eval distance in training conditions.
+- Code and results are on the `strict-env` branch (`src/hand_env.py` `cpg_prior`,
+  `results/ars_v3_*`, `results/ppo_v3/`), not yet merged into `main`.
 
 ## 11. Open questions
 
