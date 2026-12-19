@@ -455,7 +455,7 @@ Di simulasi, *reinforcement learning* mengajari tangan AmazingHand berjalan jauh
 | Benedictus Ryu Gunawan |
 | Hilal Tsabituls Azmi |
 | Firdaus Mangkona |
-| Irzam Hafis Febiansyah |
+| Muhammad Irzam Hafis Febiansyah |
 
 ---
 
