@@ -1,0 +1,110 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 40000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 25,
+  "clock": null,
+  "progress_cap": 1.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.55,
+  "w_clearance": 0.0,
+  "w_drag": 0.5,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.8,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "restore": "/marimo/RL-AmazingHand/results/ppo_v2_best_params.pkl",
+  "no_restore_value": false,
+  "seed": 0,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_warm55",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "status": "stopped at 3.9M steps: 100% falls at every eval",
+ "best_step": null,
+ "curve": [
+  {
+   "step": 0,
+   "seconds": 314.4,
+   "reward": -77.25728607177734,
+   "distance": -0.049658432602882385,
+   "fell": 0.96875,
+   "length": 84.75,
+   "load": 0.2681652958062546,
+   "palm": 0.47345132743362833
+  },
+  {
+   "step": 1966080,
+   "seconds": 1385.9,
+   "reward": -51.29963302612305,
+   "distance": -0.05291413515806198,
+   "fell": 1.0,
+   "length": 66.65625,
+   "load": 0.41062741965907756,
+   "palm": 0.19081106422878574
+  },
+  {
+   "step": 3932160,
+   "seconds": 2476.7,
+   "reward": -52.6437873840332,
+   "distance": -0.04082927852869034,
+   "fell": 1.0,
+   "length": 90.84375,
+   "load": 0.40544358848254214,
+   "palm": 0.17647058823529413
+  }
+ ]
+}

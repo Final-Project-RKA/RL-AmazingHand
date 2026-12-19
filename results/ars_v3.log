@@ -1,0 +1,23 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+ARS: 15.0M steps, 128 directions (top 64), 10 s episodes, step 0.02, noise 0.03, reward shift 0.0, progress cap 1.0, action-rate 0.1, torque 0.05, clock 2.0 Hz, obs 36, seed 0, env {'clock_hz': 2.0, 'progress_cap': 1.0, 'w_action_rate': 0.1, 'w_torque': 0.05, 'action_scale': 0.55, 'w_clearance': 0.0, 'w_drag': 0.5, 'jpos_noise': 0.04, 'imu_noise': 0.03, 'w_posture': 0.8, 'settle_steps': 10, 'com_shift': 0.004, 'w_pitch': 2.0, 'sensor_shaft': True, 'delay': (1, 3), 'slew': (0.15, 0.23), 'backlash': (0.14, 0.31), 'mass': (0.31, 0.42), 'kp': (2.0, 6.0), 'friction': (0.5, 1.2), 'force': (0.6, 1.0)}
+    1.04M steps,    415 s: reward    475.8, distance 0.000 m, fell 0%, length 500
+    2.04M steps,    790 s: reward    475.9, distance 0.000 m, fell 0%, length 500
+    3.05M steps,   1167 s: reward    476.2, distance 0.000 m, fell 0%, length 500
+    4.06M steps,   1543 s: reward    476.1, distance 0.000 m, fell 0%, length 500
+    5.09M steps,   1917 s: reward    475.6, distance 0.000 m, fell 0%, length 500
+    6.02M steps,   2259 s: reward    460.9, distance -0.002 m, fell 3%, length 486
+    7.01M steps,   2634 s: reward    475.9, distance 0.000 m, fell 0%, length 500
+    8.08M steps,   3045 s: reward    475.7, distance 0.000 m, fell 0%, length 500
+    9.05M steps,   3420 s: reward    476.0, distance 0.000 m, fell 0%, length 500
+   10.01M steps,   3794 s: reward    475.8, distance 0.000 m, fell 0%, length 500
+   11.09M steps,   4209 s: reward    475.8, distance 0.000 m, fell 0%, length 500
+   12.09M steps,   4584 s: reward    476.1, distance 0.000 m, fell 0%, length 500
+   13.07M steps,   4960 s: reward    475.9, distance -0.000 m, fell 0%, length 500
+   14.07M steps,   5336 s: reward    476.1, distance 0.000 m, fell 0%, length 500
+   15.01M steps,   5676 s: reward    475.7, distance 0.000 m, fell 0%, length 500
+  trained in 5677 s
+ars_v3_s0: distance 0.000 ± 0.001 m, speed 0.0000 ± 0.0000 m/s, fell 0%, palm contact 0.0%, load 0.04, 32 episodes
+saved /home/irzam/dev/college/ml/fp-strict-env/results/ars_v3_s0.json
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'

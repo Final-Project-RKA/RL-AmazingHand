@@ -1,0 +1,64 @@
+{
+ "settings": {
+  "progress_cap": 1.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "w_drag": 0.5,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "clock": 2.0,
+  "action_scale": 0.55,
+  "w_posture": 0.8,
+  "w_clearance": 0.0,
+  "gait": "{\"pattern\": \"pairs\", \"freq\": 2.0, \"stroke\": 0.2, \"duty\": 0.75, \"side\": [0.0, 0.0], \"bias\": 0.0}",
+  "episodes": 256,
+  "explore": 0.1,
+  "noise": 0.15,
+  "iters": 4000,
+  "out": "results/ppo_v3/prior_pairs2_params.pkl",
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ]
+ },
+ "fit": {
+  "mse": 0.0,
+  "r2": 1.0,
+  "steps": 173347
+ },
+ "note": "written after the run (ppo_prior.py now writes this itself); fit values from logs/prior_pairs2.log"
+}

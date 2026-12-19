@@ -1,0 +1,11 @@
+kebijakan,kesalahan,jarak benar [m],jarak salah [m],Δ [m],CI95 bawah,CI95 atas,jatuh % (salah)
+R5 cepat→robust,"IMU terpasang terbalik 180° (gravitasi x,y dan gyro x,y bertanda terbalik)",1.6129494,1.0797296,-0.5332198,-0.6923639893531799,-0.3683156229555607,0.0
+R5 cepat→robust,"akselerometer dalam m/s² alih-alih g (×9,81)",1.6129494,0.37418273,-1.2387667,-1.3795558750629424,-1.088366523385048,0.0
+R5 cepat→robust,offset kalibrasi semua servo +5°,1.6129494,1.5445282,-0.0684212,-0.30363151878118516,0.1651160359382629,6.25
+R5 cepat→robust,kecepatan sendi ×3 (tanpa filter EMA),1.6129494,1.1908593,-0.42208993,-0.7156588554382324,-0.12959647402167324,9.375
+R5 cepat→robust,fase jam bergeser 90° (t tidak mulai dari 0),1.6129494,1.4937769,-0.119172394,-0.3197771653532982,0.08666335437446829,3.125
+R5 robust s2,"IMU terpasang terbalik 180° (gravitasi x,y dan gyro x,y bertanda terbalik)",1.1485298,0.9710796,-0.17745012,-0.49100746512413024,0.13837138451635825,0.0
+R5 robust s2,"akselerometer dalam m/s² alih-alih g (×9,81)",1.1485298,0.090596765,-1.057933,-1.3282519847154617,-0.7603975906968117,25.0
+R5 robust s2,offset kalibrasi semua servo +5°,1.1485298,1.3281419,0.17961222,-0.1432919841259718,0.5154090553522109,3.125
+R5 robust s2,kecepatan sendi ×3 (tanpa filter EMA),1.1485298,0.1840708,-0.96445894,-1.295030477643013,-0.6246711164712906,0.0
+R5 robust s2,fase jam bergeser 90° (t tidak mulai dari 0),1.1485298,1.2994218,0.15089203,-0.1967317346483469,0.49753985032439213,0.0

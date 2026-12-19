@@ -1,0 +1,180 @@
+{
+ "settings": {
+  "quick": false,
+  "steps": 40000000.0,
+  "envs": 2048,
+  "lr": 0.0001,
+  "no_adaptive_kl": false,
+  "entropy": 0.001,
+  "noise": 0.3,
+  "discount": 0.99,
+  "evals": 25,
+  "clock": 2.0,
+  "progress_cap": 1.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.55,
+  "w_clearance": 0.0,
+  "w_drag": 0.5,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.8,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "restore": null,
+  "no_restore_value": false,
+  "seed": 1,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3",
+  "name": "v3_scratch_s1",
+  "unroll": 20,
+  "batch": 512,
+  "minibatches": 32,
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ],
+  "value_layers": [
+   256,
+   256,
+   256,
+   256,
+   256
+  ]
+ },
+ "status": "stopped: same braced high-posture pattern as s0 (reward falling, distance ~0.02 m), at 17.7M steps",
+ "best_step": 15728640,
+ "curve": [
+  {
+   "step": 0,
+   "seconds": 168.1,
+   "reward": 952.0574340820312,
+   "distance": 7.89023470133543e-05,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.0359423942565918,
+   "palm": 0.0
+  },
+  {
+   "step": 1966080,
+   "seconds": 965.0,
+   "reward": 951.5682373046875,
+   "distance": 0.0014455318450927734,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.03740679931640625,
+   "palm": 0.0
+  },
+  {
+   "step": 3932160,
+   "seconds": 1706.1,
+   "reward": 912.7236328125,
+   "distance": 0.004215600900352001,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.04152952575683594,
+   "palm": 0.0
+  },
+  {
+   "step": 5898240,
+   "seconds": 2548.5,
+   "reward": 811.991455078125,
+   "distance": 0.0076403068378567696,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.045431869506835934,
+   "palm": 0.0
+  },
+  {
+   "step": 7864320,
+   "seconds": 3357.1,
+   "reward": 669.9029541015625,
+   "distance": 0.008462331257760525,
+   "fell": 0.03125,
+   "length": 969.90625,
+   "load": 0.04994437397803428,
+   "palm": 9.665882656184553e-05
+  },
+  {
+   "step": 9830400,
+   "seconds": 4205.4,
+   "reward": 653.3431396484375,
+   "distance": 0.014456409960985184,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.05056840896606445,
+   "palm": 0.0
+  },
+  {
+   "step": 11796480,
+   "seconds": 5070.7,
+   "reward": 611.2791748046875,
+   "distance": 0.014597965404391289,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.05129589080810547,
+   "palm": 0.0
+  },
+  {
+   "step": 13762560,
+   "seconds": 5831.8,
+   "reward": 555.76318359375,
+   "distance": 0.016725454479455948,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.051720149993896486,
+   "palm": 0.0
+  },
+  {
+   "step": 15728640,
+   "seconds": 6566.8,
+   "reward": 510.0231018066406,
+   "distance": 0.017673958092927933,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.053701683044433596,
+   "palm": 0.0
+  },
+  {
+   "step": 17694720,
+   "seconds": 7331.0,
+   "reward": 527.2303466796875,
+   "distance": 0.017029741778969765,
+   "fell": 0.0,
+   "length": 1000.0,
+   "load": 0.05279253768920898,
+   "palm": 0.0
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "settings": {
+  "clock": 2.0,
+  "progress_cap": 6.0,
+  "w_action_rate": 0.1,
+  "w_torque": 0.05,
+  "action_scale": 0.9,
+  "w_clearance": 0.0,
+  "w_drag": 0.0,
+  "delay": [
+   1,
+   3
+  ],
+  "slew": [
+   0.15,
+   0.23
+  ],
+  "backlash": [
+   0.14,
+   0.31
+  ],
+  "mass": [
+   0.31,
+   0.42
+  ],
+  "kp": [
+   2.0,
+   6.0
+  ],
+  "jpos_noise": 0.04,
+  "imu_noise": 0.03,
+  "w_posture": 0.2,
+  "settle_steps": 10,
+  "friction": [
+   0.5,
+   1.2
+  ],
+  "com_shift": 0.004,
+  "w_pitch": 2.0,
+  "force": [
+   0.6,
+   1.0
+  ],
+  "sensor_shaft": true,
+  "gait": "{\"pattern\": \"pairs\", \"freq\": 2.0, \"stroke\": 0.2, \"duty\": 0.75, \"side\": [0.0, 0.0], \"bias\": 0.0}",
+  "episodes": 256,
+  "explore": 0.1,
+  "noise": 0.15,
+  "iters": 4000,
+  "out": "/marimo/RL-AmazingHand/results/ppo_v3/prior_pairs2_as09_params.pkl",
+  "policy_layers": [
+   128,
+   128,
+   128,
+   128
+  ]
+ },
+ "fit": {
+  "mse": 2.8739150366163813e-05,
+  "r2": 0.9982623655525883,
+  "steps": 96132
+ }
+}

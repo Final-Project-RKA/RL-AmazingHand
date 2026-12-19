@@ -1,0 +1,42 @@
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+ARS: 15.0M steps, 128 directions (top 64), 10 s episodes, step 0.02, noise 0.03, reward shift 0.0, progress cap 1.0, action-rate 0.1, torque 0.05, clock 2.0 Hz, obs 36, seed 0, env {'clock_hz': 2.0, 'progress_cap': 1.0, 'w_action_rate': 0.1, 'w_torque': 0.05, 'action_scale': 0.55, 'w_clearance': 0.0, 'w_drag': 0.5, 'jpos_noise': 0.04, 'imu_noise': 0.03, 'w_posture': 0.8, 'settle_steps': 10, 'com_shift': 0.004, 'w_pitch': 2.0, 'sensor_shaft': True, 'cpg_prior': {'pattern': 'pairs', 'freq': 2.0, 'stroke': 0.2, 'duty': 0.75, 'side': [0.0, 0.0], 'bias': -0.1}, 'delay': (1, 3), 'slew': (0.15, 0.23), 'backlash': (0.14, 0.31), 'mass': (0.31, 0.42), 'kp': (2.0, 6.0), 'friction': (0.5, 1.2), 'force': (0.6, 1.0)}
+    1.05M steps,    552 s: reward    411.7, distance 0.002 m, fell 0%, length 500
+    2.08M steps,    957 s: reward    439.5, distance 0.001 m, fell 0%, length 500
+    3.03M steps,   1320 s: reward    451.4, distance 0.003 m, fell 0%, length 500
+    4.07M steps,   1721 s: reward    453.3, distance 0.003 m, fell 0%, length 500
+    5.04M steps,   2082 s: reward    452.7, distance 0.002 m, fell 0%, length 500
+    6.01M steps,   2443 s: reward    437.5, distance 0.001 m, fell 3%, length 486
+    7.10M steps,   2842 s: reward    447.4, distance 0.002 m, fell 0%, length 500
+    8.04M steps,   3201 s: reward    454.2, distance 0.003 m, fell 0%, length 500
+    9.10M steps,   3599 s: reward    459.5, distance 0.003 m, fell 0%, length 500
+   10.05M steps,   3958 s: reward    455.0, distance 0.002 m, fell 0%, length 500
+   11.08M steps,   4355 s: reward    458.7, distance 0.003 m, fell 0%, length 500
+   12.02M steps,   4714 s: reward    457.4, distance 0.003 m, fell 0%, length 500
+   13.10M steps,   5110 s: reward    453.8, distance 0.002 m, fell 0%, length 500
+   14.05M steps,   5469 s: reward    454.8, distance 0.002 m, fell 0%, length 500
+   15.05M steps,   5828 s: reward    456.6, distance 0.003 m, fell 0%, length 500
+  trained in 5828 s
+ars_v3_prior_s0: distance 0.002 ± 0.002 m, speed 0.0001 ± 0.0001 m/s, fell 0%, palm contact 0.0%, load 0.07, 32 episodes
+saved /home/irzam/dev/college/ml/fp-strict-env/results/ars_v3_prior_s0.json
+Failed to import warp: No module named 'warp'
+Failed to import mujoco_warp: No module named 'warp'
+ARS: 15.0M steps, 128 directions (top 64), 10 s episodes, step 0.02, noise 0.03, reward shift 0.0, progress cap 1.0, action-rate 0.1, torque 0.05, clock 2.0 Hz, obs 36, seed 1, env {'clock_hz': 2.0, 'progress_cap': 1.0, 'w_action_rate': 0.1, 'w_torque': 0.05, 'action_scale': 0.55, 'w_clearance': 0.0, 'w_drag': 0.5, 'jpos_noise': 0.04, 'imu_noise': 0.03, 'w_posture': 0.8, 'settle_steps': 10, 'com_shift': 0.004, 'w_pitch': 2.0, 'sensor_shaft': True, 'cpg_prior': {'pattern': 'pairs', 'freq': 2.0, 'stroke': 0.2, 'duty': 0.75, 'side': [0.0, 0.0], 'bias': -0.1}, 'delay': (1, 3), 'slew': (0.15, 0.23), 'backlash': (0.14, 0.31), 'mass': (0.31, 0.42), 'kp': (2.0, 6.0), 'friction': (0.5, 1.2), 'force': (0.6, 1.0)}
+    1.03M steps,    555 s: reward    384.0, distance -0.001 m, fell 0%, length 500
+    2.01M steps,    962 s: reward    428.1, distance 0.000 m, fell 0%, length 500
+    3.03M steps,   1365 s: reward    443.9, distance 0.002 m, fell 0%, length 500
+    4.10M steps,   1766 s: reward    433.9, distance 0.001 m, fell 3%, length 485
+    5.04M steps,   2127 s: reward    456.0, distance 0.003 m, fell 0%, length 500
+    6.06M steps,   2525 s: reward    460.8, distance 0.003 m, fell 0%, length 500
+    7.01M steps,   2883 s: reward    461.2, distance 0.003 m, fell 0%, length 500
+    8.05M steps,   3282 s: reward    456.7, distance 0.003 m, fell 0%, length 500
+    9.05M steps,   3640 s: reward    458.6, distance 0.003 m, fell 0%, length 500
+   10.02M steps,   4001 s: reward    446.1, distance 0.001 m, fell 0%, length 500
+   11.07M steps,   4398 s: reward    460.3, distance 0.003 m, fell 0%, length 500
+   12.02M steps,   4758 s: reward    458.7, distance 0.003 m, fell 0%, length 500
+   13.09M steps,   5155 s: reward    459.4, distance 0.003 m, fell 0%, length 500
+   14.04M steps,   5514 s: reward    458.3, distance 0.003 m, fell 0%, length 500
+   15.01M steps,   5873 s: reward    454.8, distance 0.003 m, fell 0%, length 500
+  trained in 5873 s
+ars_v3_prior_s1: distance 0.003 ± 0.002 m, speed 0.0001 ± 0.0001 m/s, fell 0%, palm contact 0.0%, load 0.06, 32 episodes
+saved /home/irzam/dev/college/ml/fp-strict-env/results/ars_v3_prior_s1.json
