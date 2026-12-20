@@ -1,9 +1,0 @@
-Failed to import warp: No module named 'warp'
-Failed to import mujoco_warp: No module named 'warp'
-obs max abs diff 0.00012402236461639404
-reward max abs diff 2.2351741790771484e-05
-qpos max abs diff 1.4901161193847656e-06
-DR env obs (60, 36) reward mean -0.6855509877204895 finite True
-total mass 0.4004876480000001 dr sample {'backlash': array([0.13869162, 0.07491973, 0.16191572, 0.0968748 , 0.18848999,
-       0.13016509, 0.10806052, 0.07185819], dtype=float32), 'delay': array(2, dtype=int32), 'kp': array(2.6648712, dtype=float32), 'mass_scale': array(0.9950702, dtype=float32), 'slew': array(0.21851951, dtype=float32)}
-ok 104.84716963768005
